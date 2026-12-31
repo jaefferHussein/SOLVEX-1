@@ -29,10 +29,10 @@ export async function approveReport(reportId: string, adminId: string, expectedV
   });
 }
 
-export type Manager = { name: string; email: string };
+export type Manager = { name: string; email: string; telegram?: string };
 export async function getManager(): Promise<Manager | null> {
   const [m] = await sql<{ value: Manager }[]>`select value from settings where key = 'manager'`;
-  return m?.value?.email ? m.value : null;
+  return m?.value?.name ? m.value : null;
 }
 
 export async function queueDelivery(tx: Tx, reportId: string, adminId: string, manager: Manager, allowRepeat: boolean) {

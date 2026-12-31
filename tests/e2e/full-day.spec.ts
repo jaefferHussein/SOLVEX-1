@@ -89,10 +89,10 @@ test("a full day with three people, from assignment to the manager's mailbox", a
   await shot(page, "members");
 
   await page.goto("/settings");
-  await page.getByLabel("Name").fill("Sara Manager");
-  await page.getByLabel("Email", { exact: true }).fill("manager@example.com");
-  await page.getByRole("button", { name: "Save settings" }).click();
-  await expect(page.getByText("Settings saved.")).toBeVisible();
+  await page.getByLabel("Manager’s name").fill("Sara Manager");
+  await page.getByLabel("Manager’s email").fill("manager@example.com");
+  await page.getByRole("button", { name: "Save manager" }).click();
+  await expect(page.getByText("Sara Manager is saved as your manager.")).toBeVisible();
   await shot(page, "settings");
 
   // NEW IRO, three people, no location asked

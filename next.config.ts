@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
   serverExternalPackages: ["@react-pdf/renderer", "postgres", "nodemailer"],
-  outputFileTracingIncludes: { "/**": ["./assets/fonts/*.ttf"] },
+  outputFileTracingIncludes: { "/**": ["./assets/fonts/*.ttf", "./supabase/migrations/*.sql"] },
   poweredByHeader: false,
   headers: async () => [{
     source: "/:path*",

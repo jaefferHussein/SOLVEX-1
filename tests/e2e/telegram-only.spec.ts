@@ -19,6 +19,22 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => sql.end());
 
+test("an older database is updated with one button", async ({ page }) => {
+  await sql`drop table report_share_items, report_shares`;
+  await sql`delete from questionnaire_templates where version = 2`;
+  await sql`update questionnaire_templates set is_active = true`;
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("jaeffer@example.com");
+  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByRole("button").first().click();
+  await expect(page.getByText("One update is waiting")).toBeVisible();
+  await page.getByRole("button", { name: "Update now" }).click();
+  await expect(page.getByText("One update is waiting")).toHaveCount(0);
+  expect((await sql`select count(*)::int as n from questions q join questionnaire_templates t on t.id = q.template_id where t.is_active`)[0]!.n).toBe(25);
+  await page.goto("/settings/questions");
+  await expect(page.getByText("When are the peak hours? Choose one, or type your own answer.")).toBeVisible();
+});
+
 test("WhatsApp is hidden everywhere and Telegram still works", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill("jaeffer@example.com");
@@ -68,10 +84,23 @@ test("WhatsApp is hidden everywhere and Telegram still works", async ({ page }) 
   await expect(page.getByText("We visited Ayat IRO (Ayat) on")).toContainText(/for a new IRO visit\. We orchestrated the system\. We did not train the clerks on this visit\. The clerks have not started using Afropay for transactions yet\. We found no problems or challenges\. A follow-up is needed\. We rated the visit 5 out of 5\.$/);
   await expect(page.getByText(/simulated/i)).toHaveCount(0); // the free writer is a real feature
   await page.getByRole("button", { name: "Approve report" }).click();
+  await page.goto("/");
+  await expect(page.getByText("1 approved, ready to send to your manager.")).toBeVisible();
   await page.getByRole("link", { name: "Send to manager" }).click();
   await expect(page.getByText("Email is not connected")).toBeVisible();
   await page.getByRole("button", { name: "Create link" }).click();
-  await expect(page.getByTestId("share-link")).toBeVisible();
+  const link = (await page.getByTestId("share-link").textContent())!;
+  await page.getByLabel("Manager’s name").fill("Sara");
+  await page.getByRole("button", { name: "Save manager" }).click();
+  await expect(page.getByText("Add your manager's Telegram username or email.")).toBeVisible();
+  await page.getByLabel("Telegram username").fill("https://t.me/sara_manager");
+  await page.getByRole("button", { name: "Save manager" }).click();
+  await expect(page.getByText("@sara_manager")).toBeVisible();
+  const href = (await page.getByRole("link", { name: "Send to Sara in Telegram" }).getAttribute("href"))!;
+  expect(href).toMatch(/^https:\/\/t\.me\/sara_manager\?text=Hello%20Sara/);
+  expect(decodeURIComponent(href)).toContain(link);
+  await page.getByText("Link for your manager").scrollIntoViewIfNeeded();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/send-free.png`, fullPage: true });
   await page.getByRole("button", { name: "I sent the link to my manager" }).click();
   await expect(page).toHaveURL(/\/reports$/);
   await page.goto("/");

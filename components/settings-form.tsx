@@ -1,22 +1,17 @@
 "use client";
 import { useState } from "react";
-import { saveQuestions, saveSettings } from "@/app/actions";
+import { saveAdminChannel, saveQuestions } from "@/app/actions";
 import type { VisitType } from "@/lib/types";
 import { useAction } from "./client";
 
-export function SettingsForm({ whatsapp, ...p }: { name: string; email: string; channel: "whatsapp" | "telegram" | null; whatsapp: boolean }) {
-  const [v, setV] = useState(p);
+export function AdminChannelForm({ channel, whatsapp }: { channel: "whatsapp" | "telegram" | null; whatsapp: boolean }) {
+  const [v, setV] = useState(channel);
   const { pending, run } = useAction();
   return (
-    <form className="panel max-w-2xl space-y-4 p-5" onSubmit={(e) => { e.preventDefault(); run(() => saveSettings({ name: v.name, email: v.email, adminChannel: v.channel })); }}>
-      <h2>Your manager</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label><span className="label">Name</span><input className="field" required value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></label>
-        <label><span className="label">Email</span><input className="field" type="email" required value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} /></label>
-      </div>
-      <label className="block"><span className="label">Also tell me when all reports are received</span>
-        <select className="field sm:max-w-72" value={v.channel ?? ""} onChange={(e) => setV({ ...v, channel: (e.target.value || null) as typeof v.channel })}><option value="">Only in SOLVEX</option><option value="telegram">On my Telegram</option>{whatsapp && <option value="whatsapp">On my WhatsApp</option>}</select></label>
-      <button className="btn btn-primary" disabled={pending}>Save settings</button>
+    <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); run(() => saveAdminChannel(v)); }}>
+      <label className="min-w-64"><span className="label">When all reports are received, tell me</span>
+        <select className="field" value={v ?? ""} onChange={(e) => setV((e.target.value || null) as typeof v)}><option value="">Only in SOLVEX</option><option value="telegram">On my Telegram</option>{whatsapp && <option value="whatsapp">On my WhatsApp</option>}</select></label>
+      <button className="btn" disabled={pending || v === channel}>Save</button>
     </form>
   );
 }

@@ -40,10 +40,13 @@ export function StatusBanner({ a, showTitle = true }: { a: AssignmentCard; showT
   }
   const count = (s: string) => a.reports.filter((r) => r.status === s).length;
   const writing = count("generating"), sent = count("sent"), all = a.reports.length;
+  const approved = a.reports.filter((r) => r.status === "approved");
+  const toSend = !writing && !count("ready") && approved.length > 0;
   const text =
     writing ? `Your reports are being prepared. ${all - writing} of ${all} ready.`
     : sent === all ? "All reports were sent to your manager."
-    : "Your reports are ready for review.";
+    : count("ready") ? "Your reports are ready for review."
+    : approved.length ? `${approved.length} approved, ready to send to your manager.` : "Your reports are ready for review.";
   return (
     <section className="rounded-xl border border-good-line bg-good-soft p-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -52,7 +55,7 @@ export function StatusBanner({ a, showTitle = true }: { a: AssignmentCard; showT
           <p className="mt-0.5">{excused ? "Everyone who could report has submitted." : "All assigned team members have submitted their field reports."} {text}</p>
           {showTitle && <Link href={`/assignments/${a.id}`} className="link">{what}</Link>}
         </div>
-        {all > writing && <Link href={`/assignments/${a.id}/review`} className={`btn ${sent === all ? "" : "btn-primary"}`}>{sent === all ? "View reports" : "Review, approve and send"}</Link>}
+        {toSend ? <Link href={`/reports/send?ids=${approved.map((r) => r.id).join(",")}`} className="btn btn-primary">Send to manager</Link> : all > writing && <Link href={`/assignments/${a.id}/review`} className={`btn ${sent === all ? "" : "btn-primary"}`}>{sent === all ? "View reports" : "Review, approve and send"}</Link>}
       </div>
     </section>
   );

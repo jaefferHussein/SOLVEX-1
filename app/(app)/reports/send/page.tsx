@@ -21,10 +21,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
       <PageHead title="Send to manager" back={{ href: "/reports", label: "All reports" }} />
       {!rows.length ? <Empty title="No approved reports selected">Go back to <Link className="link" href="/reports">Reports</Link> and select approved ones.</Empty> : (
         <>
-          <ShareLink ids={rows.map((r) => r.id)} names={rows.map((r) => `${r.content.iroName}, ${r.content.preparedBy}`)} done={rows.every((r) => r.status === "sent")} days={SHARE_DAYS} active={[...shares]} />
+          <ShareLink manager={manager} ids={rows.map((r) => r.id)} names={rows.map((r) => `${r.content.iroName}, ${r.content.preparedBy}`)} done={rows.every((r) => r.status === "sent")} days={SHARE_DAYS} active={[...shares]} />
           {!isLive("email") ? <p className="text-muted">Email is not connected, so the link is the way to send reports.</p> : <>
           <h2 className="mb-3">Or send by email</h2>
-          {!manager ? <Note>Add your manager’s name and email in <Link className="link" href="/settings">Settings</Link> first.</Note> : (
+          {!manager?.email ? <Note>Add your manager’s email in <Link className="link" href="/settings">Settings</Link> first.</Note> : (
             <p className="mb-4">To: <b>{manager.name}</b>, {manager.email}</p>
           )}
           <h3 className="mt-6 mb-3">{rows.length} separate PDF{rows.length === 1 ? "" : "s"}, one email each</h3>
@@ -36,7 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
               </li>
             ))}
           </ul>
-          {manager && <SendForm ids={rows.map((r) => r.id)} repeat={rows.some((r) => r.sent)} name={manager.name} />}
+          {manager?.email && <SendForm ids={rows.map((r) => r.id)} repeat={rows.some((r) => r.sent)} name={manager.name} />}
           </>}
         </>
       )}

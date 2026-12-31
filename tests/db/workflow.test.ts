@@ -6,6 +6,7 @@ import { excuse, markFinished, remind, remindAll } from "@/lib/assignments";
 import { applyStatus, messageFailed } from "@/lib/messages";
 import { addVersion, getReport } from "@/lib/report";
 import { activeShares, createShare, markShared, openShare, revokeShare } from "@/lib/share";
+import { needsUpdate, retriesOn, runUpdate, turnOnRetries } from "@/lib/setup";
 import { loadPdf } from "@/lib/supabase-admin";
 
 let w: World;
@@ -399,6 +400,33 @@ describe("links for the manager", () => {
     expect(await openShare(b)).toBeNull();
     expect(await openShare("x".repeat(43))).toBeNull();
     expect(await openShare("' or 1=1")).toBeNull();
+  });
+});
+
+describe("one-press setup", () => {
+  it("updates an older database, keeps the old questions, and can run twice", async () => {
+    expect(await needsUpdate()).toBe(false);
+    await sql`drop table report_share_items, report_shares`;
+    await sql`delete from questionnaire_templates where version = 2`;
+    await sql`update questionnaire_templates set is_active = true`;
+    expect(await needsUpdate()).toBe(true);
+    await runUpdate(w.admin);
+    await runUpdate(w.admin);
+    expect(await needsUpdate()).toBe(false);
+    expect((await sql`select visit_type, version, is_active from questionnaire_templates order by 1, 2`).map((t) => [t.visit_type, t.version, t.is_active])).toEqual([["new_iro", 1, false], ["new_iro", 2, true], ["follow_up", 1, false], ["follow_up", 2, true]]);
+  });
+  it("turns on automatic retries once, with the secret from the server", async () => {
+    process.env.CRON_SECRET = "it's-secret";
+    try {
+      await expect(turnOnRetries("http://localhost", w.admin)).rejects.toThrow(/online app/);
+      await turnOnRetries("https://solvex.invalid", w.admin);
+      await turnOnRetries("https://solvex.invalid", w.admin);
+      expect(await retriesOn()).toBe(true);
+      const jobs = await sql`select schedule, command from cron.job where jobname = 'solvex-worker'`;
+      expect(jobs).toHaveLength(1);
+      await sql.unsafe(jobs[0]!.command); // the database accepts the command
+    } finally { await sql`select cron.unschedule(jobid) from cron.job where jobname = 'solvex-worker'`; }
+    expect(await retriesOn()).toBe(false);
   });
 });
 

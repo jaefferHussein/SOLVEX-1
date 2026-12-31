@@ -18,16 +18,10 @@ Without other keys, Telegram and email are **SIMULATED**. Use the **Simulator** 
 
 ## Put it online
 
-1. **Supabase:** create a project. Run `npx supabase login`, `npx supabase link` and `npx supabase db push`. In Authentication, turn off new user sign-ups.
+1. **Supabase:** create a project. Run `npx supabase login`, `npx supabase link` and `npx supabase db push`. Later updates show an **Update now** button in the app. In Authentication, turn off new user sign-ups.
 2. **Hosting:** put this code in a private GitHub repository and import it in Vercel. Copy every value from `.env.example` into the project's environment variables. Use the *Transaction pooler* address for `DATABASE_URL`.
 3. **Your login:** run `npm run create-admin` with the online values in `.env.local`.
-4. **Retries:** something must open `/api/worker` every minute, or failed messages are only retried when somebody uses the app. In Supabase, enable `pg_cron` and `pg_net`, then run this in the SQL editor with your own address and secret:
-
-   ```sql
-   select cron.schedule('afors-worker', '* * * * *', $$
-     select net.http_get('https://YOUR-APP/api/worker', headers := '{"Authorization": "Bearer YOUR_CRON_SECRET"}'::jsonb, timeout_milliseconds := 55000)
-   $$);
-   ```
+4. **Retries:** in **Settings**, press **Turn on** beside *Automatic retries*. The database then opens `/api/worker` every minute.
 
    On a normal server, run `npm run worker` instead.
 

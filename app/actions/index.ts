@@ -1,4 +1,5 @@
 "use server";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { adminAction, type ActionResult } from "@/lib/action";
 import { createAssignment, createInvite, excuse, markFinished, remind, remindAll } from "@/lib/assignments";
@@ -15,6 +16,7 @@ import { queueMessage, setIntegration } from "@/lib/messages";
 import { audit, clearNotification } from "@/lib/notify";
 import { finishMember, loadContext, lockMember, saveAnswer, startSubmission, submitSubmission } from "@/lib/questionnaire";
 import { addVersion, getReport, notifyAwaiting, refreshHeaders, SectionsSchema } from "@/lib/report";
+import { runUpdate, turnOnRetries } from "@/lib/setup";
 import { createShare, markShared, revokeShare } from "@/lib/share";
 import { UserError, type AssignmentMember } from "@/lib/types";
 import type { Tx } from "@/lib/db";
@@ -315,7 +317,7 @@ export async function sendReports(reportIds: string[], allowRepeat: boolean): Pr
   return adminAction(async (admin) => {
     const ids = parse(z.array(id).min(1, "Select at least one report.").max(50), reportIds);
     const manager = await getManager();
-    if (!manager) throw new UserError("Add your manager's name and email in Settings first.");
+    if (!manager?.email) throw new UserError("Add your manager's email in Settings first.");
     await sql.begin(async (tx) => { for (const r of [...new Set(ids)].sort()) await queueDelivery(tx, r, admin.id, manager, allowRepeat); });
     return { message: `${ids.length} report${ids.length === 1 ? "" : "s"} on the way to ${manager.name}.` };
   });
@@ -343,22 +345,43 @@ export async function markRead(notificationId: string | "all"): Promise<ActionRe
 
 // ---- Settings ---------------------------------------------------------------------
 
-export async function saveSettings(input: unknown): Promise<ActionResult> {
+export async function saveManager(input: unknown): Promise<ActionResult> {
   return adminAction(async (admin) => {
-    const s = parse(z.object({
-      name: z.string().trim().min(2, "Enter your manager's name.").max(100), email: z.email("Enter a valid email address for your manager."),
-      adminChannel: z.enum(["whatsapp", "telegram"]).nullable(),
-    }), input);
-    if (s.adminChannel) {
+    const m = parse(z.object({
+      name: z.string().trim().min(2, "Enter your manager's name.").max(100),
+      email: z.union([z.literal(""), z.email("Enter a valid email address for your manager.")]),
+      telegram: z.string().trim().transform((v) => v.replace(/^(https?:\/\/)?t\.me\//i, "").replace(/^@/, "")).refine((v) => v === "" || /^[a-z]\w{3,31}$/i.test(v), "Enter the Telegram username, for example @sara_manager."),
+    }).refine((v) => v.email || v.telegram, "Add your manager's Telegram username or email."), input);
+    await saveSetting("manager", m);
+    await audit(sql, admin.id, "update", "settings", "manager");
+    return { message: `${m.name} is saved as your manager.` };
+  });
+}
+const saveSetting = (key: string, value: unknown) => sql`insert into settings (key, value) values (${key}, ${json(value)}) on conflict (key) do update set value = excluded.value, updated_at = now()`;
+
+export async function saveAdminChannel(input: unknown): Promise<ActionResult> {
+  return adminAction(async (admin) => {
+    const channel = parse(z.enum(["whatsapp", "telegram"]).nullable(), input);
+    if (channel) {
       const [me] = await sql<{ whatsapp_number: string | null; whatsapp_consent_at: Date | null; telegram_chat_id: string | null }[]>`select * from team_members where profile_id = ${admin.id}`;
-      if (s.adminChannel === "whatsapp" && !(me?.whatsapp_number && me.whatsapp_consent_at)) throw new UserError("Add your own WhatsApp number in Team Members first.");
-      if (s.adminChannel === "telegram" && !me?.telegram_chat_id) throw new UserError("Connect your own Telegram in Team Members first.");
+      if (channel === "whatsapp" && !(me?.whatsapp_number && me.whatsapp_consent_at)) throw new UserError("Add your own WhatsApp number in Team Members first.");
+      if (channel === "telegram" && !me?.telegram_chat_id) throw new UserError("Connect your own Telegram in Team Members first.");
     }
-    for (const [key, value] of Object.entries({ manager: { name: s.name, email: s.email }, admin_channel: { channel: s.adminChannel } })) {
-      await sql`insert into settings (key, value) values (${key}, ${json(value)}) on conflict (key) do update set value = excluded.value, updated_at = now()`;
-    }
-    await audit(sql, admin.id, "update", "settings", "general");
+    await saveSetting("admin_channel", { channel });
+    await audit(sql, admin.id, "update", "settings", "admin_channel");
     return { message: "Settings saved." };
+  });
+}
+
+export async function updateDatabase(): Promise<ActionResult> {
+  return adminAction(async (admin) => { await runUpdate(admin.id); return { message: "Done. The new questions and manager links are ready." }; });
+}
+export async function enableRetries(): Promise<ActionResult> {
+  return adminAction(async (admin) => {
+    // The fixed address, not the one of a single deployment, which can be protected or old.
+    const host = process.env.VERCEL_PROJECT_PRODUCTION_URL ?? (await headers()).get("host");
+    await turnOnRetries(`${process.env.VERCEL ? "https" : "http"}://${host}`, admin.id);
+    return { message: "Automatic retries are on." };
   });
 }
 

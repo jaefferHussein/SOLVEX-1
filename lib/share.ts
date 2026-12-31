@@ -23,7 +23,7 @@ export async function createShare(reportIds: string[], adminId: string): Promise
       await audit(tx, adminId, "share", "report_share", s!.id, { reports: ids });
     });
   } catch (e) {
-    if (missingTable(e)) throw new UserError("Links need the latest database update. Run the newest file in supabase/migrations first.");
+    if (missingTable(e)) throw new UserError("Links need one update first. Press “Update now” at the top of the page.");
     throw e;
   }
   return `/share/${token}`;

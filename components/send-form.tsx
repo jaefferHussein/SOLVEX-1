@@ -3,6 +3,7 @@ import { useState } from "react";
 import { markSent, sendReports, shareReports, stopShare } from "@/app/actions";
 import { dateTime } from "@/lib/time";
 import { ActionButton, useAction } from "./client";
+import { ManagerForm } from "./manager-form";
 
 export function SendForm({ ids, repeat, name }: { ids: string[]; repeat: boolean; name: string }) {
   const [again, setAgain] = useState(false);
@@ -15,9 +16,11 @@ export function SendForm({ ids, repeat, name }: { ids: string[]; repeat: boolean
 }
 
 /** A private address the administrator gives to the manager by hand. */
-export function ShareLink({ ids, names, done, days, active }: { ids: string[]; names: string[]; done: boolean; days: number; active: { id: string; created_at: Date; expires_at: Date; last_opened_at: Date | null; reports: number }[] }) {
+export function ShareLink({ manager, ids, names, done, days, active }: { manager: { name: string; email: string; telegram?: string } | null; ids: string[]; names: string[]; done: boolean; days: number; active: { id: string; created_at: Date; expires_at: Date; last_opened_at: Date | null; reports: number }[] }) {
   const [link, setLink] = useState<{ url: string; copied: boolean } | null>(null);
   const { pending, run } = useAction();
+  const [editing, setEditing] = useState(false);
+  const message = (url: string) => `Hello${manager ? ` ${manager.name}` : ""}, here ${ids.length === 1 ? "is our rollout report" : "are our rollout reports"}: ${url}`;
   const copy = async (url: string) => {
     let copied = false;
     try { await navigator.clipboard.writeText(url); copied = true; } catch { /* the link is shown for manual copying */ }
@@ -26,6 +29,8 @@ export function ShareLink({ ids, names, done, days, active }: { ids: string[]; n
   return (
     <section className="panel mb-8 p-5">
       <h2>Link for your manager</h2>
+      {manager && !editing ? <p className="mt-1">To: <b>{manager.name}</b>{[manager.telegram && `@${manager.telegram}`, manager.email].filter(Boolean).map((x) => `, ${x}`)} <button className="link ml-2 text-sm" onClick={() => setEditing(true)}>Change</button></p>
+        : <div className="my-4 rounded-lg bg-panel p-4"><p className="mb-3 font-medium">Who receives your reports?</p><ManagerForm initial={{ name: manager?.name ?? "", email: manager?.email ?? "", telegram: manager?.telegram ?? "" }} onDone={() => setEditing(false)} /></div>}
       <p className="mt-1 mb-4 max-w-prose text-muted">Your manager opens the link and reads {ids.length === 1 ? "this report" : `these ${ids.length} reports`}, without a login. Anyone who has the link can open it. It works for {days} days.</p>
       <ul className="mb-4 list-disc space-y-0.5 pl-5">{names.map((n) => <li key={n}>{n}</li>)}</ul>
       <button className={`btn ${link ? "" : "btn-primary"}`} disabled={pending} onClick={() => run(() => shareReports(ids), (r) => copy(location.origin + r.data!))}>{pending ? "Working…" : link ? "Create another link" : "Create link"}</button>
@@ -36,7 +41,9 @@ export function ShareLink({ ids, names, done, days, active }: { ids: string[]; n
           <div className="mt-3 flex flex-wrap gap-2">
             <button className="btn btn-small" onClick={() => copy(link.url)}>Copy link</button>
             <a className="btn btn-small" href={link.url} target="_blank" rel="noreferrer">Open it</a>
-            <a className="btn btn-small" href={`https://t.me/share/url?url=${encodeURIComponent(link.url)}`} target="_blank" rel="noreferrer">Share in Telegram</a>
+            {manager?.telegram ? <a className="btn btn-small" href={`https://t.me/${manager.telegram}?text=${encodeURIComponent(message(link.url))}`} target="_blank" rel="noreferrer">Send to {manager.name} in Telegram</a>
+              : <a className="btn btn-small" href={`https://t.me/share/url?url=${encodeURIComponent(link.url)}`} target="_blank" rel="noreferrer">Share in Telegram</a>}
+            {manager?.email && <a className="btn btn-small" href={`mailto:${manager.email}?subject=${encodeURIComponent("Afropay rollout report")}&body=${encodeURIComponent(message(link.url))}`}>Email {manager.name}</a>}
           </div>
         </div>
       )}
