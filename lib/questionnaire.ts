@@ -175,7 +175,7 @@ export async function openProblems(db: Db, iroId: string): Promise<string | null
   }
   return null;
 }
-export const isNone = (s: string) => /^(no|none|nothing|n\/a|no problems?|no new problems?|የለም|ምንም)[.!\s]*$/i.test(s.trim());
+export const isNone = (s: string) => /^(no|none|nothing|n\/a|no problems?|no new problems?)[.!\s]*$/i.test(s.trim());
 
 // ---- Chat messages -----------------------------------------------------------------
 

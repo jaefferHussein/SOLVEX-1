@@ -339,6 +339,16 @@ describe("new IRO questions", () => {
       transactions: "Started using Afropay for transactions: Yes\nPeak hours: Morning", owner_feedback: "We rated the support from the clerks and the owner “Good”.", problems: "We found no problems or challenges.", follow_up: "No follow-up is needed.", rating: "4 out of 5",
     });
   });
+  it("asks again when somebody answers in Amharic", async () => {
+    await assign(w, [w.meron.id]);
+    await runJobs();
+    await tap(w.meron, "Start");
+    await send(w.meron, { text: "አያት" });
+    expect((await lastOut(w.meron)).body).toMatch(/^Please answer in English\.\n\nWhat is the name of the IRO/);
+    expect(await count("answers")).toBe(0);
+    await send(w.meron, { text: "Ayat IRO" });
+    expect((await lastOut(w.meron)).body).toMatch(/owner's name/);
+  });
   it("skips the training question when only the system was set up", async () => {
     await assign(w, [w.meron.id]);
     await runJobs();

@@ -7,19 +7,19 @@ const q = (key: string, kind: Question["kind"], extra: Partial<Question> = {}): 
 const ans = (question_key: string, value: unknown, is_unknown = false) => ({ question_key, raw: String(value), value, is_unknown });
 
 describe("parseAnswer", () => {
-  it.each([["3", 3], ["1,250", 1250], ["about 4 clerks", 4], ["two", 2], ["ሁለት", 2], ["none", 0]])("number %s", (i, n) =>
+  it.each([["3", 3], ["1,250", 1250], ["about 4 clerks", 4], ["two", 2], ["none", 0]])("number %s", (i, n) =>
     expect(parseAnswer(q("clerks", "number"), i)).toMatchObject({ ok: true, value: n }));
   it.each(["3 or 4", "many", "-2", "2.5", ""])("asks again for %s", (i) =>
     expect(parseAnswer(q("clerks", "number"), i).ok).toBe(false));
   it("accepts decimals and separators for money", () =>
     expect(parseAnswer(q("transactions_total", "number"), "12,500.50 birr")).toMatchObject({ value: 12500.5 }));
-  it("understands yes and no in English and Amharic", () => {
-    for (const y of ["Yes", "y", "አዎ"]) expect(parseAnswer(q("x", "yesno"), y)).toMatchObject({ value: true });
-    for (const n of ["no", "አይ"]) expect(parseAnswer(q("x", "yesno"), n)).toMatchObject({ value: false });
+  it("understands yes and no in English", () => {
+    for (const y of ["Yes", "y"]) expect(parseAnswer(q("x", "yesno"), y)).toMatchObject({ value: true });
+    for (const n of ["no", "N"]) expect(parseAnswer(q("x", "yesno"), n)).toMatchObject({ value: false });
     expect(parseAnswer(q("x", "yesno"), "maybe").ok).toBe(false);
   });
   it("recognises I don't know", () => {
-    for (const s of ["I don't know", "i dont know", "I don’t know", "አላውቅም"])
+    for (const s of ["I don't know", "i dont know", "I don’t know"])
       expect(parseAnswer(q("x", "text"), s)).toMatchObject({ unknown: true, value: null });
     expect(parseAnswer(q("x", "text"), "I don't know the owner but the clerk was Abel")).toMatchObject({ unknown: false });
   });
@@ -39,6 +39,10 @@ describe("flow", () => {
   it("flags unknown required answers", () => {
     expect(missingRequired(qs, toMap([ans("made", false), ans("iro", null, true)]), false).map((x) => x.key)).toEqual(["iro"]);
   });
+});
+
+it("asks for English when an answer is in Amharic", () => {
+  for (const [k, a] of [["text", "ኢንተርኔት ቀርፋፋ ነው"], ["yesno", "አዎ"], ["number", "ሁለት"], ["text", "Internet ቀርፋፋ"]] as const) expect(parseAnswer(q("x", k), a)).toEqual({ ok: false, error: "Please answer in English." });
 });
 
 describe("text with suggested answers", () => {

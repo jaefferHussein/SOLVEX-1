@@ -50,14 +50,17 @@ export function previousQuestion(questions: Question[], answers: AnswerMap, pres
   return i > 0 ? list[i - 1]! : null;
 }
 
-const UNKNOWN = /^(i\s*)?(do\s*n[o'’]?t|dont)\s*know\.?$|^(unknown|not sure|idk|አላውቅም)$/i;
-const YES = /^(yes|y|yeah|yep|ok|awo|አዎ|አዎን)[.!]*$/i;
-const NO = /^(no|n|nope|ay|aydelem|አይ|አይደለም|የለም|አልነበረም)[.!]*$/i;
+const UNKNOWN = /^(i\s*)?(do\s*n[o'’]?t|dont)\s*know\.?$|^(unknown|not sure|idk)$/i;
+const YES = /^(yes|y|yeah|yep|ok)[.!]*$/i;
+const NO = /^(no|n|nope)[.!]*$/i;
 const WORDS: Record<string, number> = {
   zero: 0, none: 0, no: 0, nobody: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
-  eleven: 11, twelve: 12, የለም: 0, ምንም: 0, አንድ: 1, ሁለት: 2, ሶስት: 3, ሦስት: 3, አራት: 4, አምስት: 5, ስድስት: 6, ሰባት: 7, ስምንት: 8, ዘጠኝ: 9, አስር: 10,
+  eleven: 11, twelve: 12,
 };
 const MAX_TEXT = 3000;
+/** The manager reads English, so answers in Ethiopic letters are asked for again. */
+export const ENGLISH_ONLY = "Please answer in English.";
+export const notEnglish = (s: string) => /\p{Script=Ethiopic}/u.test(s);
 
 export function unknownAnswer(): Parsed {
   return { ok: true, raw: "I don't know", value: null, unknown: true };
@@ -67,6 +70,7 @@ export function parseAnswer(q: Question, input: string): Parsed {
   const raw = input.trim();
   if (!raw) return { ok: false, error: "Please send an answer, or choose “I don't know”." };
   if (raw.length > MAX_TEXT) return { ok: false, error: `That is too long. Please keep it under ${MAX_TEXT} characters.` };
+  if (notEnglish(raw)) return { ok: false, error: ENGLISH_ONLY };
   if (UNKNOWN.test(raw)) return unknownAnswer();
   switch (q.kind) {
     case "text": {

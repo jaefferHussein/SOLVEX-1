@@ -11,7 +11,7 @@ export const SYSTEM_ONLY = "Orchestrated the system only";
 /** Capital letter at the start and a full stop at the end. The words stay as typed. */
 export const sentence = (s: string) => {
   const t = s.trim();
-  return t.charAt(0).toUpperCase() + t.slice(1) + (/[.!?።…]$/.test(t) ? "" : ".");
+  return t.charAt(0).toUpperCase() + t.slice(1) + (/[.!?…]$/.test(t) ? "" : ".");
 };
 const lines = (facts: Source[keyof Source]) => {
   const given = facts.filter(([, v]) => v);

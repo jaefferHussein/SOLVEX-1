@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { json, sql, type Tx } from "./db";
-import { optionsOf } from "./engine";
+import { ENGLISH_ONLY, notEnglish, optionsOf } from "./engine";
 import { queueMessage } from "./messages";
 import { notify } from "./notify";
 import {
@@ -110,7 +110,7 @@ async function advance(tx: Tx, member: Member, am: AssignmentMember, msg: Inboun
       return msg.action ? stale() : currentPrompt(tx, am, "Please press Submit, or send the number of the answer you want to change.");
     }
     if (am.step === "another") {
-      const answer = act.verb === "n" ? act.a : /^(yes|y|አዎ)$/i.test(text) ? "yes" : /^(no|n|አይ|finished|no, i'm finished)$/i.test(text) ? "no" : "";
+      const answer = act.verb === "n" ? act.a : /^(yes|y)$/i.test(text) ? "yes" : /^(no|n|finished|no, i'm finished)$/i.test(text) ? "no" : "";
       if (answer === "yes") {
         await startSubmission(tx, am);
         return currentPrompt(tx, am, "Now tell me about the next location.");
@@ -135,6 +135,7 @@ const ownClarification = (tx: Tx, memberId: string, id: string) => tx`
 async function answerClarification(tx: Tx, member: Member, msg: Inbound): Promise<Result> {
   const [c] = (await ownClarification(tx, member.id, member.conversation!.clarification!)) as unknown as { id: string; question: string; submission_id: string }[];
   if (c && !msg.text?.trim()) return { replies: [{ text: "I can only read text. Please type your answer." }] };
+  if (c && notEnglish(msg.text!)) return { replies: [{ text: ENGLISH_ONLY }] };
   const [open] = await tx<{ id: string }[]>`select id from assignment_members where member_id = ${member.id} and status in ('sent', 'in_progress') order by created_at desc limit 1`;
   await tx`update team_members set conversation = ${open ? json({ am: open.id }) : null} where id = ${member.id}`;
   if (!c) return { replies: [{ text: "That question is already answered. Thank you!" }] };
