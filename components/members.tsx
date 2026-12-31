@@ -12,7 +12,7 @@ export type MemberRow = {
 type Form = { id: string | null; full_name: string; whatsapp_number: string; whatsapp_consent: boolean; preferred_channel: "whatsapp" | "telegram" | null; is_available: boolean };
 const EMPTY: Form = { id: null, full_name: "", whatsapp_number: "", whatsapp_consent: false, preferred_channel: null, is_available: true };
 
-export function MembersView({ rows, telegramSimulated }: { rows: MemberRow[]; telegramSimulated: boolean }) {
+export function MembersView({ rows, telegramSimulated, whatsapp }: { rows: MemberRow[]; telegramSimulated: boolean; whatsapp: boolean }) {
   const [managing, setManaging] = useState(false);
   const [search, setSearch] = useState("");
   const [show, setShow] = useState<"active" | "inactive" | "all">("active");
@@ -36,7 +36,7 @@ export function MembersView({ rows, telegramSimulated }: { rows: MemberRow[]; te
         <button className="btn" aria-pressed={managing} onClick={() => setManaging(!managing)}><SlidersHorizontal size={18} aria-hidden />{managing ? "Done managing" : "Manage Members"}</button>
       </PageHead>
       <div className="mb-4 flex flex-wrap gap-2">
-        <input className="field max-w-sm flex-1" type="search" placeholder="Search by name or number" aria-label="Search members" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input className="field max-w-sm flex-1" type="search" placeholder={whatsapp ? "Search by name or number" : "Search by name"} aria-label="Search members" value={search} onChange={(e) => setSearch(e.target.value)} />
         <select className="field w-auto" aria-label="Show" value={show} onChange={(e) => setShow(e.target.value as typeof show)}><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All</option></select>
       </div>
       {!list.length ? <Empty title={rows.length ? "No members match" : "No team members yet"}>{!rows.length && "Press Add New Member to register the first person."}</Empty> : (
@@ -46,8 +46,8 @@ export function MembersView({ rows, telegramSimulated }: { rows: MemberRow[]; te
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
                 <div className="min-w-52 flex-1"><p className="font-semibold">{m.full_name}</p>{m.is_self && <p className="hint">Administrator / Field Team Member</p>}</div>
                 <div className="min-w-60 flex-1 text-sm">
-                  <p>WhatsApp: {m.whatsapp_number ? <>{m.whatsapp_number}{!m.whatsapp_consent && <span className="text-wait"> (no consent yet)</span>}</> : <span className="text-muted">not set up</span>}{m.preferred_channel === "whatsapp" && ", preferred"}</p>
-                  <p>Telegram: {m.telegram ? <>connected{m.telegram_username && ` as @${m.telegram_username}`}</> : <span className="text-muted">not connected</span>}{m.preferred_channel === "telegram" && ", preferred"}</p>
+                  {whatsapp && <p>WhatsApp: {m.whatsapp_number ? <>{m.whatsapp_number}{!m.whatsapp_consent && <span className="text-wait"> (no consent yet)</span>}</> : <span className="text-muted">not set up</span>}{m.preferred_channel === "whatsapp" && ", preferred"}</p>}
+                  <p>Telegram: {m.telegram ? <>connected{m.telegram_username && ` as @${m.telegram_username}`}</> : <span className="text-muted">not connected</span>}{whatsapp && m.preferred_channel === "telegram" && ", preferred"}</p>
                 </div>
                 <div className="flex gap-2">{!m.is_available && <Badge tone="wait">Unavailable</Badge>}<Badge tone={m.is_active ? "good" : "neutral"}>{m.is_active ? "Active" : "Inactive"}</Badge></div>
               </div>
@@ -74,10 +74,10 @@ export function MembersView({ rows, telegramSimulated }: { rows: MemberRow[]; te
           <h2 id={id} className="mb-4">{form.id ? "Edit member" : "Add new member"}</h2>
           <div className="space-y-4">
             <div><label className="label" htmlFor={id + "n"}>Full name</label><input id={id + "n"} className="field" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></div>
-            <div><label className="label" htmlFor={id + "w"}>WhatsApp number</label><input id={id + "w"} className="field" type="tel" placeholder="+251 911 234 567" value={form.whatsapp_number} onChange={(e) => setForm({ ...form, whatsapp_number: e.target.value })} />
-              <label className="mt-2 flex items-start gap-2"><input type="checkbox" className="mt-1" checked={form.whatsapp_consent} onChange={(e) => setForm({ ...form, whatsapp_consent: e.target.checked })} /><span>This person agreed to receive work messages on WhatsApp. <span className="text-muted">Meta requires this.</span></span></label></div>
+            {whatsapp && <div><label className="label" htmlFor={id + "w"}>WhatsApp number</label><input id={id + "w"} className="field" type="tel" placeholder="+251 911 234 567" value={form.whatsapp_number} onChange={(e) => setForm({ ...form, whatsapp_number: e.target.value })} />
+              <label className="mt-2 flex items-start gap-2"><input type="checkbox" className="mt-1" checked={form.whatsapp_consent} onChange={(e) => setForm({ ...form, whatsapp_consent: e.target.checked })} /><span>This person agreed to receive work messages on WhatsApp. <span className="text-muted">Meta requires this.</span></span></label></div>}
             <p className="hint">Telegram is connected with an invite link after you save.</p>
-            <div><label className="label" htmlFor={id + "p"}>Preferred channel</label><select id={id + "p"} className="field" value={form.preferred_channel ?? ""} onChange={(e) => setForm({ ...form, preferred_channel: (e.target.value || null) as Form["preferred_channel"] })}><option value="">No preference</option><option value="whatsapp">WhatsApp</option><option value="telegram">Telegram</option></select></div>
+            {whatsapp && <div><label className="label" htmlFor={id + "p"}>Preferred channel</label><select id={id + "p"} className="field" value={form.preferred_channel ?? ""} onChange={(e) => setForm({ ...form, preferred_channel: (e.target.value || null) as Form["preferred_channel"] })}><option value="">No preference</option><option value="whatsapp">WhatsApp</option><option value="telegram">Telegram</option></select></div>}
             <label className="flex items-center gap-2"><input type="checkbox" checked={form.is_available} onChange={(e) => setForm({ ...form, is_available: e.target.checked })} />Available for field visits</label>
           </div>
           {error && <p role="alert" className="mt-4 font-medium text-bad">{error}</p>}

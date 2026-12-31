@@ -4,7 +4,7 @@ import { saveQuestions, saveSettings } from "@/app/actions";
 import type { VisitType } from "@/lib/types";
 import { useAction } from "./client";
 
-export function SettingsForm(p: { name: string; email: string; channel: "whatsapp" | "telegram" | null }) {
+export function SettingsForm({ whatsapp, ...p }: { name: string; email: string; channel: "whatsapp" | "telegram" | null; whatsapp: boolean }) {
   const [v, setV] = useState(p);
   const { pending, run } = useAction();
   return (
@@ -15,7 +15,7 @@ export function SettingsForm(p: { name: string; email: string; channel: "whatsap
         <label><span className="label">Email</span><input className="field" type="email" required value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} /></label>
       </div>
       <label className="block"><span className="label">Also tell me when all reports are received</span>
-        <select className="field sm:max-w-72" value={v.channel ?? ""} onChange={(e) => setV({ ...v, channel: (e.target.value || null) as typeof v.channel })}><option value="">Only in AFORS</option><option value="telegram">On my Telegram</option><option value="whatsapp">On my WhatsApp</option></select></label>
+        <select className="field sm:max-w-72" value={v.channel ?? ""} onChange={(e) => setV({ ...v, channel: (e.target.value || null) as typeof v.channel })}><option value="">Only in AFORS</option><option value="telegram">On my Telegram</option>{whatsapp && <option value="whatsapp">On my WhatsApp</option>}</select></label>
       <button className="btn btn-primary" disabled={pending}>Save settings</button>
     </form>
   );

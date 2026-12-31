@@ -7,4 +7,6 @@ const NEEDED: Record<Provider, string[]> = {
 };
 export const missingEnv = (p: Provider) => NEEDED[p].filter((k) => !process.env[k]);
 export const isLive = (p: Provider) => missingEnv(p).length === 0;
-export const simulatorEnabled = () => !isLive("whatsapp") || !isLive("telegram");
+/** WhatsApp is hidden unless WHATSAPP_ENABLED=true. Telegram is the only chat channel by default. */
+export const whatsappOn = () => process.env.WHATSAPP_ENABLED === "true";
+export const simulatorEnabled = () => (whatsappOn() && !isLive("whatsapp")) || !isLive("telegram");

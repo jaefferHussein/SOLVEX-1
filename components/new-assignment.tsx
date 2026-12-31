@@ -8,10 +8,10 @@ import { useAction } from "./client";
 import { Empty, Note, PageHead, Simulated } from "./ui";
 
 type Member = { id: string; full_name: string; is_self: boolean; whatsapp: boolean; has_number: boolean; telegram: boolean; preferred: ChatChannel | null; is_available: boolean };
-type Props = { visitType: VisitType; members: Member[]; iros: { id: string; name: string; location: string }[]; day: string; simulated: Record<ChatChannel, boolean> };
+type Props = { visitType: VisitType; members: Member[]; iros: { id: string; name: string; location: string }[]; day: string; simulated: Record<ChatChannel, boolean>; whatsapp: boolean };
 const NAMES: Record<ChatChannel, string> = { whatsapp: "WhatsApp", telegram: "Telegram" };
 
-export function NewAssignmentForm({ visitType, members, iros, day, simulated }: Props) {
+export function NewAssignmentForm({ visitType, members, iros, day, simulated, whatsapp }: Props) {
   const [chosen, setChosen] = useState<Record<string, ChatChannel[]>>({});
   const [iroId, setIroId] = useState("");
   const [preview, setPreview] = useState(false);
@@ -97,7 +97,7 @@ export function NewAssignmentForm({ visitType, members, iros, day, simulated }: 
                     <fieldset>
                       <legend className="hint mb-1">Send through</legend>
                       <div className="flex flex-wrap gap-x-6">
-                        {(["whatsapp", "telegram"] as const).map((c) => (
+                        {(whatsapp ? ["whatsapp", "telegram"] as const : ["telegram"] as const).map((c) => (
                           <div key={c}>
                             <label className={`flex min-h-10 items-center gap-2 ${m[c] ? "" : "text-muted"}`}>
                               <input type="checkbox" className="size-4.5" disabled={!m[c]} checked={chosen[m.id]!.includes(c)} onChange={(e) => setChannel(m, c, e.target.checked)} />
@@ -117,7 +117,7 @@ export function NewAssignmentForm({ visitType, members, iros, day, simulated }: 
       </ul>
       <div className="mt-6 flex flex-wrap items-center gap-4">
         <button className="btn btn-primary" disabled={!picked.length || noChannel.length > 0} onClick={() => setPreview(true)}>Preview{picked.length ? ` (${picked.length} selected)` : ""}</button>
-        {noChannel.length > 0 && <p className="text-wait">Choose a channel for {noChannel.map((m) => m.full_name).join(", ")}.</p>}
+        {noChannel.length > 0 && <p className="text-wait">{whatsapp ? "Choose a channel for" : "Connect Telegram first for"} {noChannel.map((m) => m.full_name).join(", ")}.</p>}
       </div>
     </>
   );

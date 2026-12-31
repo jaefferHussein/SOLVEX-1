@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { sql, type Tx } from "./db";
-import { missingEnv } from "./channels/config";
+import { missingEnv, whatsappOn } from "./channels/config";
 import { checkCompletion } from "./completion";
 import { hashToken } from "./conversation";
 import { queueMessage } from "./messages";
@@ -27,7 +27,8 @@ export async function createAssignment(input: NewAssignment, adminId: string): P
       if (!m) throw new UserError("One of the selected members is no longer active.");
       const internal = m.profile_id !== null;
       const channels: Channel[] = internal ? ["internal"] : [...new Set(chosen.channels)];
-      if (!channels.length) throw new UserError(`Choose WhatsApp or Telegram for ${m.full_name}.`);
+      if (!channels.length) throw new UserError(whatsappOn() ? `Choose WhatsApp or Telegram for ${m.full_name}.` : `Telegram is not connected for ${m.full_name}. Send an invite link from Team Members.`);
+      if (channels.includes("whatsapp") && !whatsappOn()) throw new UserError("WhatsApp is turned off. Use Telegram.");
       if (channels.includes("whatsapp") && (!m.whatsapp_number || !m.whatsapp_consent_at)) throw new UserError(`WhatsApp is not set up for ${m.full_name}.`);
       if (channels.includes("telegram") && !m.telegram_chat_id) throw new UserError(`Telegram is not connected for ${m.full_name}.`);
       const [am] = await tx<{ id: string }[]>`insert into assignment_members (assignment_id, member_id, channels) values (${a.id}, ${m.id}, ${channels}::channel[]) returning id`;

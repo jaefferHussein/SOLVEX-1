@@ -4,7 +4,7 @@ import { testIntegration } from "@/app/actions";
 import { ActionButton } from "@/components/client";
 import { SettingsForm } from "@/components/settings-form";
 import { Badge, PageHead } from "@/components/ui";
-import { missingEnv, type Provider } from "@/lib/channels/config";
+import { missingEnv, whatsappOn, type Provider } from "@/lib/channels/config";
 import { sql } from "@/lib/db";
 import { getManager } from "@/lib/deliver";
 import { dateTime } from "@/lib/time";
@@ -22,10 +22,10 @@ export default async function Page() {
   return (
     <>
       <PageHead title="Settings" />
-      <SettingsForm name={manager?.name ?? ""} email={manager?.email ?? ""} channel={channel?.channel ?? null} />
+      <SettingsForm name={manager?.name ?? ""} email={manager?.email ?? ""} channel={channel?.channel === "whatsapp" && !whatsappOn() ? null : channel?.channel ?? null} whatsapp={whatsappOn()} />
       <h2 className="mt-10 mb-3">Connections</h2>
       <ul className="panel divide-y divide-line">
-        {PROVIDERS.map(([p, name, about]) => {
+        {PROVIDERS.filter(([p]) => p !== "whatsapp" || whatsappOn()).map(([p, name, about]) => {
           const missing = missingEnv(p), i = integrations.find((x) => x.provider === p), partly = missing.length > 0 && missing.length < { whatsapp: 4, telegram: 3, email: 2, ai: 1 }[p];
           return (
             <li key={p} className="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4">

@@ -2,7 +2,7 @@
 
 **EXM GLOBAL 🤝 Afropay: Daily Rollout Reports for DHL IROs**
 
-You choose who went out. AFORS sends each person a questionnaire in WhatsApp or Telegram, works out which IRO they visited, writes one report per person per location, and sends the PDFs to your manager after you approve them.
+You choose who went out. AFORS sends each person a questionnaire in Telegram, works out which IRO they visited, writes one report per person per location, and sends the PDFs to your manager after you approve them.
 
 ## Try it on a computer
 
@@ -38,7 +38,9 @@ Without other keys, WhatsApp, Telegram, email and AI are **SIMULATED**. Use the 
 3. In **Team Members**, copy the invite link for each person and send it to them. They must press Start once.
 4. In **Settings**, press **Send a test**.
 
-### WhatsApp
+### WhatsApp (off by default)
+
+AFORS uses Telegram only. To show WhatsApp in the app, set `WHATSAPP_ENABLED=true` and deploy again.
 
 Start early: Meta has to check your business and approve the templates.
 

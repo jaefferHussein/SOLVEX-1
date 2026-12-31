@@ -286,6 +286,13 @@ describe("Test C: other cases", () => {
     expect(await count("iros")).toBe(1);
   });
 
+  it("refuses WhatsApp when it is turned off", async () => {
+    process.env.WHATSAPP_ENABLED = "";
+    try { await expect(assign(w, [w.temesgen.id])).rejects.toThrow(/WhatsApp is turned off/); }
+    finally { process.env.WHATSAPP_ENABLED = "true"; }
+    expect(await count("messages")).toBe(0);
+  });
+
   it("keeps a permanent failure out of the way of the other channel", async () => {
     await sql`update team_members set telegram_chat_id = '7002' where id = ${w.temesgen.id}`;
     const a = await assign(w, [w.temesgen.id], { both: true });
