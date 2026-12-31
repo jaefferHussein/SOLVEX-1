@@ -2,7 +2,6 @@
 
 @theme {
   --font-sans: "Noto Sans", "Noto Sans Ethiopic", sans-serif;
-  --font-brand: "Unbounded", "Noto Sans", sans-serif;
   --color-canvas: oklch(0.977 0.005 215);
   --color-panel: oklch(0.955 0.01 215);
   --color-surface: #fff;

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Wordmark } from "@/components/logo";
+import { Logo } from "@/components/logo";
 import { SectionBody } from "@/components/report-body";
 import { shownSections } from "@/lib/sections";
 import { openShare } from "@/lib/share";
@@ -14,7 +14,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
   const current = reports?.filter((r) => r.current) ?? [];
   return (
     <>
-    <header className="bg-side text-white"><div className="mx-auto max-w-3xl px-4 py-7"><h1><Wordmark className="text-3xl" /></h1><p className="mt-2 text-side-ink">Daily Rollout Reports for DHL IROs</p></div></header>
+    <header className="bg-side text-white"><div className="mx-auto max-w-3xl px-4 py-7"><h1><Logo className="w-40" /></h1><p className="mt-2 text-side-ink">Daily Rollout Reports for DHL IROs</p></div></header>
     <main className="mx-auto max-w-3xl px-4 py-8">
       {!reports ? <div className="panel p-6"><h2>This link does not work any more</h2><p className="mt-1 text-muted">It has expired or was turned off. Please ask for a new link.</p></div> : (
         <div className="space-y-8">

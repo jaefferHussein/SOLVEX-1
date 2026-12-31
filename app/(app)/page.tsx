@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ChevronRight, MapPinPlus, RotateCcw } from "lucide-react";
 import { MemberStatusList, StatusBanner } from "@/components/assignment";
-import { Wordmark } from "@/components/logo";
 import { MemberBadge, ReportBadge } from "@/components/ui";
 import { getAssignments, listReports } from "@/lib/queries";
 import { longDate, today } from "@/lib/time";
@@ -14,8 +13,7 @@ export default async function Dashboard() {
   return (
     <>
       <header className="mb-6">
-        <h1><Wordmark className="text-[2rem] text-brand sm:text-[2.5rem]" /></h1>
-        <p className="mt-1 text-lg text-muted">Daily Rollout Reports for DHL IROs</p>
+        <h1>Daily Rollout Reports for DHL IROs</h1>
       </header>
       {open.length > 0 && <div className="mb-6 space-y-3">{open.map((a) => <StatusBanner key={a.id} a={a} />)}</div>}
       <h2 className="mb-3">Send questions to your team</h2>

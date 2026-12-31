@@ -63,7 +63,7 @@ test("a full day with three people, from assignment to the manager's mailbox", a
   await page.getByLabel("Email").fill("jaeffer@example.com");
   await page.getByLabel("Password").fill("correct-horse-battery");
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("heading", { name: "EXM" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Daily Rollout Reports" })).toBeVisible();
 
   // Register members with the Add New Member button
   await page.getByRole("link", { name: "Team Members" }).click();
