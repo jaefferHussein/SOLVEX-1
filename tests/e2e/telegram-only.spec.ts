@@ -114,20 +114,14 @@ test("WhatsApp is hidden everywhere and Telegram still works", async ({ page }) 
   await expect(page).toHaveURL(/\/reports$/);
   await page.goto("/");
   await expect(page.getByText("All team reports received")).toHaveCount(0); // nothing left to do
-  await expect(page.getByText("report sent to your manager.")).toBeVisible();
-  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/home-done.png`, fullPage: true });
+  await expect(page.getByText("Nothing is waiting.")).toBeVisible();
+  expect((await sql`select kind from notifications where read_at is null`).map((n) => n.kind)).toEqual(["manager_connected"]); // no report reminders
 
-  // The next day the page is empty again, and only unfinished work is mentioned
+  // Unsent work stays on the page, also the next day, until it is sent
   await sql`update assignments set assignment_date = assignment_date - 1`;
-  await page.goto("/");
-  await expect(page.getByText("Nobody is out yet today.")).toBeVisible();
-  await expect(page.getByText(/earlier day/)).toHaveCount(0);
   await sql`update reports set status = 'approved'`;
   await page.goto("/");
-  await expect(page.getByText("1 visit from an earlier day is not finished.")).toBeVisible();
-  await page.getByRole("link", { name: "View", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Not finished yet" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Meron/ })).toBeVisible();
+  await expect(page.getByText("1 approved, ready to send to your manager.")).toBeVisible();
 
   // Deleting always asks first
   await page.goto("/reports");

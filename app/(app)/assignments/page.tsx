@@ -6,14 +6,13 @@ import { longDate } from "@/lib/time";
 import { VISIT_LABEL } from "@/lib/types";
 export const metadata: Metadata = { title: "Assignments" };
 
-export default async function Assignments({ searchParams }: { searchParams: Promise<{ page?: string; open?: string }> }) {
-  const p = await searchParams, only = p.open === "1";
-  const page = Math.max(1, Number(p.page) || 1), size = 30;
-  const rows = await getAssignments({ openOnly: only, limit: size + 1, offset: (page - 1) * size });
+export default async function Assignments({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const page = Math.max(1, Number((await searchParams).page) || 1), size = 30;
+  const rows = await getAssignments({ limit: size + 1, offset: (page - 1) * size });
   return (
     <>
-      <PageHead title={only ? "Not finished yet" : "Assignments"} back={only ? { href: "/assignments", label: "All assignments" } : undefined}><Link className="btn btn-primary" href="/assignments/new?type=new_iro">New IRO</Link><Link className="btn" href="/assignments/new?type=follow_up">Follow-up</Link></PageHead>
-      {rows.length === 0 ? <Empty title={only ? "Everything is finished" : "No assignments yet"}>{only ? "All reports were sent to your manager." : "Create the first one to send the questionnaires."}</Empty> : (
+      <PageHead title="Assignments"><Link className="btn btn-primary" href="/assignments/new?type=new_iro">New IRO</Link><Link className="btn" href="/assignments/new?type=follow_up">Follow-up</Link></PageHead>
+      {rows.length === 0 ? <Empty title="No assignments yet">Create the first one to send the questionnaires.</Empty> : (
         <ul className="panel divide-y divide-line">
           {rows.slice(0, size).map((a) => {
             const done = a.members.filter((m) => m.status === "submitted").length, excused = a.members.filter((m) => m.status === "excused").length;
@@ -29,7 +28,7 @@ export default async function Assignments({ searchParams }: { searchParams: Prom
           })}
         </ul>
       )}
-      <Pager page={page} more={rows.length > size} href={(n) => `/assignments?page=${n}${only ? "&open=1" : ""}`} />
+      <Pager page={page} more={rows.length > size} href={(p) => `/assignments?page=${p}`} />
     </>
   );
 }

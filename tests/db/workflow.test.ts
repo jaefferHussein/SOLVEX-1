@@ -494,6 +494,7 @@ describe("the manager in Telegram", () => {
       const file = calls[0]!.form.get("document") as File;
       expect(file.name).toMatch(/_Team-report\.pdf$/);
       expect((await file.text()).slice(0, 5)).toBe("%PDF-");
+      expect(await count("notifications", "read_at is null and (href like '/submissions/%' or href like '/reports/%' or href like '/assignments/%')")).toBe(0); // no reminders after sending
       expect(await count("reports", "status = 'sent'")).toBe(2);
       expect(await count("report_deliveries", "status = 'sent' and channel = 'telegram' and not simulated")).toBe(2);
       await expect(toBoss(ids)).rejects.toThrow(/already sent/);

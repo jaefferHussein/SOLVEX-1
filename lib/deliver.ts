@@ -6,7 +6,7 @@ import type { ManagerChat } from "./manager";
 import { enqueue } from "./jobs";
 import { audit, notify } from "./notify";
 import { renderReportPdf } from "./pdf";
-import { assertApprovable, fileName, getReport, notifyAwaiting, type ReportContent } from "./report";
+import { assertApprovable, clearReminders, fileName, getReport, notifyAwaiting, type ReportContent } from "./report";
 import { storePdf } from "./supabase-admin";
 import { longDate } from "./time";
 import { UserError } from "./types";
@@ -86,6 +86,7 @@ export async function deliverToChat({ deliveryIds }: Record<string, string>) {
 async function delivered(tx: Tx, d: { id: string; report_id: string; version: number }, live: boolean) {
   await tx`update report_deliveries set status = 'sent', simulated = ${!live}, sent_at = now(), error = null where id = ${d.id}`;
   await tx`update reports set status = 'sent', sent_at = now(), error = null where id = ${d.report_id} and approved_version = ${d.version}`;
+  await clearReminders(tx, d.report_id);
 }
 export async function greetManager({ chatId }: Record<string, string>) {
   if (isLive("telegram")) await sendTelegram(chatId!, { text: "Hello! You are connected to EXM. You will receive the team's rollout reports here as a PDF." });

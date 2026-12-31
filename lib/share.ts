@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { hashToken } from "./conversation";
 import { sql } from "./db";
 import { audit } from "./notify";
-import type { ReportContent } from "./report";
+import { clearReminders, type ReportContent } from "./report";
 import { UserError } from "./types";
 
 // Private links for the manager. Only the administrator makes them, and only for approved reports.
@@ -35,7 +35,10 @@ export async function markShared(reportIds: string[], adminId: string) {
     const done = await tx<{ id: string }[]>`update reports set status = 'sent', sent_at = now(), error = null where id = any(${reportIds}::uuid[]) and status in ('approved', 'sending_failed') returning id`;
     const [ok] = await tx<{ n: number }[]>`select count(*)::int as n from reports where id = any(${reportIds}::uuid[]) and status = 'sent'`;
     if (ok!.n !== new Set(reportIds).size) throw new UserError("Only approved reports can be marked as sent.");
-    for (const r of done) await audit(tx, adminId, "mark_sent", "report", r.id, { by: "link" });
+    for (const r of done) {
+      await clearReminders(tx, r.id);
+      await audit(tx, adminId, "mark_sent", "report", r.id, { by: "link" });
+    }
   });
 }
 

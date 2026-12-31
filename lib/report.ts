@@ -182,6 +182,17 @@ export async function notifyAwaiting(tx: Tx, assignmentId: string) {
   }
 }
 
+/** A sent report needs nothing more, so its reminders go. Those of the visit go with its last report. */
+export async function clearReminders(tx: Tx, reportId: string) {
+  const [r] = await tx<{ submission_id: string; assignment_id: string; open: boolean }[]>`
+    select s.id as submission_id, am.assignment_id, a.completed_at is null or exists (select 1 from reports x join submissions xs on xs.id = x.submission_id join assignment_members xm on xm.id = xs.assignment_member_id
+      where xm.assignment_id = a.id and x.status <> 'sent') as open
+    from reports r join submissions s on s.id = r.submission_id join assignment_members am on am.id = s.assignment_member_id join assignments a on a.id = am.assignment_id where r.id = ${reportId}`;
+  if (!r) return;
+  await tx`update notifications set read_at = now(), updated_at = now() where read_at is null
+    and (href in (${`/submissions/${r.submission_id}`}, ${`/reports/${reportId}`}) or (${!r.open}::boolean and href like ${`/assignments/${r.assignment_id}%`}))`;
+}
+
 /** After an IRO is confirmed, corrected or merged, unsent reports take over the right name and location. */
 export async function refreshHeaders(tx: Tx, iroId: string, by: string) {
   const rows = await tx<{ id: string; submission_id: string; content: ReportContent }[]>`
