@@ -18,6 +18,7 @@ import { audit, clearNotification } from "@/lib/notify";
 import { finishMember, loadContext, lockMember, saveAnswer, startSubmission, submitSubmission } from "@/lib/questionnaire";
 import { addVersion, getReport, notifyAwaiting, refreshHeaders, SectionsSchema } from "@/lib/report";
 import { deleteReports } from "@/lib/remove";
+import { asPeriod } from "@/lib/overview";
 import { runUpdate, turnOnRetries } from "@/lib/setup";
 import { createShare, markShared, revokeShare } from "@/lib/share";
 import { UserError, type AssignmentMember } from "@/lib/types";
@@ -355,6 +356,25 @@ export async function sendToManagerChat(reportIds: string[], allowRepeat: boolea
     if (!chat) throw new UserError("Connect your manager in Telegram first.");
     await sql.begin((tx) => queueToChat(tx, ids, admin.id, chat, allowRepeat));
     return { message: `The PDF is on its way to ${chat.name}.` };
+  });
+}
+
+export async function sendOverview(period: string): Promise<ActionResult> {
+  return adminAction(async (admin) => {
+    const chat = await getManagerChat();
+    if (!chat) throw new UserError("Connect your manager in Telegram first.");
+    await enqueue(sql, "send_overview", { chatId: chat.chatId, period: asPeriod(period) }, { lane: "manager" });
+    await audit(sql, admin.id, "send", "overview", asPeriod(period));
+    return { message: `The overall report is on its way to ${chat.name}.` };
+  });
+}
+
+/** The X on the home page. Nothing is deleted, and the visit comes back when its reports are ready. */
+export async function hideReminder(assignmentId: string, phase: "pending" | "done"): Promise<ActionResult> {
+  return adminAction(async () => {
+    const value = json({ [parse(id, assignmentId)]: parse(z.enum(["pending", "done"]), phase) });
+    await sql`insert into settings (key, value) values ('hidden_reminders', ${value}) on conflict (key) do update set value = settings.value || excluded.value, updated_at = now()`;
+    return { message: "Hidden. You can still find it in Assignments." };
   });
 }
 

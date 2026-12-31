@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, request, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 
 const env = Object.fromEntries(fs.readFileSync(".env.local", "utf8").split("\n").filter((l) => l.includes("=")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
@@ -238,9 +238,20 @@ test("a full day with three people, from assignment to the manager's mailbox", a
   await shot(page, "day");
   for (const p of ["/notifications", "/iros", "/assignments", "/settings/questions"]) { await page.goto(p); await expect(page.locator("h1")).toBeVisible(); await shot(page, p.slice(1).replace("/", "-")); }
 
+  // Everything together, from approved reports only
+  await page.goto("/overview");
+  await expect(page.getByText("4,500 birr")).toBeVisible();
+  await expect(page.getByText("3 of 3 IROs")).toBeVisible();
+  await page.getByRole("button", { name: /: 9 transactions$/ }).hover();
+  await expect(page.locator("figcaption").getByText("9 transactions")).toBeVisible();
+  await expect(page.getByRole("row", { name: /Ayat IRO/ })).toContainText("1,500");
+  const overall = await page.request.get("/api/overview/pdf?period=30");
+  expect((await overall.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  expect((await request.newContext().then((c) => c.get(new URL("/api/overview/pdf", page.url()).href, { maxRedirects: 0 }))).status()).toBeGreaterThanOrEqual(300);
+
   // Phone size: nothing may scroll sideways
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const p of ["/", "/members", "/reports", "/notifications", "/settings", assignment, "/assignments/new", "/simulator", "/iros"]) {
+  for (const p of ["/", "/members", "/reports", "/notifications", "/settings", assignment, "/assignments/new", "/simulator", "/iros", "/overview"]) {
     await page.goto(p);
     await expect(page.locator("h1")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), p).toBeLessThanOrEqual(0);

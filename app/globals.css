@@ -13,6 +13,8 @@
   --color-brand-deep: oklch(0.85 0.09 212);
   --color-brand-soft: oklch(0.3 0.05 220);
   --color-on-brand: oklch(0.19 0.035 225);
+  /* Graph columns: checked for contrast on the surface color. */
+  --color-chart: #1f9bb8;
   --color-side: oklch(0.115 0.012 225);
   --color-side-ink: oklch(0.8 0.018 215);
   --color-wait: oklch(0.845 0.12 82);

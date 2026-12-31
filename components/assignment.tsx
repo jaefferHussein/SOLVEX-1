@@ -10,7 +10,7 @@ import { MemberBadge, Simulated } from "./ui";
 const DONE = ["submitted", "excused"];
 
 /** The one place that says whether everyone has reported. It only reads real submission states. */
-export function StatusBanner({ a, showTitle = true }: { a: AssignmentCard; showTitle?: boolean }) {
+export function StatusBanner({ a, showTitle = true, close }: { a: AssignmentCard; showTitle?: boolean; close?: React.ReactNode }) {
   const total = a.members.length;
   const received = a.members.filter((m) => m.status === "submitted").length;
   const excused = a.members.filter((m) => m.status === "excused").length;
@@ -20,7 +20,8 @@ export function StatusBanner({ a, showTitle = true }: { a: AssignmentCard; showT
 
   if (pending.length) {
     return (
-      <section className="rounded-xl border border-wait-line bg-wait-soft p-5">
+      <section className={`relative rounded-xl border border-wait-line bg-wait-soft p-5 ${close ? "pr-14" : ""}`}>
+        {close}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="text-xl text-wait">Reports still pending</h2>
@@ -48,7 +49,8 @@ export function StatusBanner({ a, showTitle = true }: { a: AssignmentCard; showT
     : count("ready") ? "Your reports are ready for review."
     : approved.length ? `${approved.length} approved, ready to send to your manager.` : "Your reports are ready for review.";
   return (
-    <section className="rounded-xl border border-good-line bg-good-soft p-5">
+    <section className={`relative rounded-xl border border-good-line bg-good-soft p-5 ${close ? "pr-14" : ""}`}>
+      {close}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-xl text-good">{excused ? `${received} of ${total} reports received, ${excused} excused` : "All team reports received"}</h2>

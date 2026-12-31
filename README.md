@@ -78,6 +78,7 @@ The database and browser tests **erase data**, so they refuse to run on anything
 - `lib/matching.ts`: recognising an IRO
 - `lib/conversation.ts`: chat messages
 - `lib/completion.ts`: "all reports received"
+- `lib/overview.ts`, `lib/overview-pdf.tsx`: totals and graphs of all approved reports
 - `lib/share.ts`: private links for the manager
 - `lib/report.ts`, `lib/ai.ts`, `lib/pdf.tsx`, `lib/deliver.ts`: reports, approval and sending
 - `supabase/migrations`: database tables and security rules

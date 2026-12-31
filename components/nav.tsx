@@ -2,12 +2,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Bell, ClipboardList, FileText, FlaskConical, House, LogOut, MapPin, Menu, Settings, Users, X } from "lucide-react";
+import { Bell, ChartColumn, ClipboardList, FileText, FlaskConical, House, LogOut, MapPin, Menu, Settings, Users, X } from "lucide-react";
 import { signOut } from "@/app/login/actions";
 import { Logo } from "./logo";
 
 const DAILY = [["/", "Home", House], ["/assignments", "Assignments", ClipboardList], ["/reports", "Reports", FileText], ["/members", "Team Members", Users]] as const;
-const MORE = [["/iros", "IROs", MapPin], ["/notifications", "Notifications", Bell], ["/settings", "Settings", Settings]] as const;
+const MORE = [["/overview", "Overall report", ChartColumn], ["/iros", "IROs", MapPin], ["/notifications", "Notifications", Bell], ["/settings", "Settings", Settings]] as const;
 type Item = (typeof DAILY)[number] | (typeof MORE)[number] | readonly ["/simulator", "Simulator", typeof FlaskConical];
 
 export function Nav({ unread, name, simulator }: { unread: number; name: string; simulator: boolean }) {

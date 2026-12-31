@@ -1,6 +1,6 @@
 import { json, sql, type Db } from "./db";
 
-export type JobKind = "send_message" | "generate_report" | "send_report" | "send_to_chat" | "greet_manager";
+export type JobKind = "send_message" | "generate_report" | "send_report" | "send_to_chat" | "greet_manager" | "send_overview";
 export type Job = { id: number; kind: JobKind; payload: Record<string, string>; attempts: number; max_attempts: number };
 /** Throw this when retrying cannot help (for example: the person blocked the bot). */
 export class PermanentError extends Error {}

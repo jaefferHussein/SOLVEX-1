@@ -4,6 +4,8 @@ import { isLive } from "./channels/config";
 import { sendTelegram, sendTelegramPdf } from "./channels/telegram";
 import type { ManagerChat } from "./manager";
 import { enqueue } from "./jobs";
+import { asPeriod, getOverview, num } from "./overview";
+import { overviewFileName, renderOverviewPdf } from "./overview-pdf";
 import { audit, notify } from "./notify";
 import { renderReportPdf } from "./pdf";
 import { assertApprovable, clearReminders, fileName, getReport, notifyAwaiting, type ReportContent } from "./report";
@@ -88,6 +90,13 @@ async function delivered(tx: Tx, d: { id: string; report_id: string; version: nu
   await tx`update reports set status = 'sent', sent_at = now(), error = null where id = ${d.report_id} and approved_version = ${d.version}`;
   await clearReminders(tx, d.report_id);
 }
+export async function sendOverviewPdf({ chatId, period }: Record<string, string>) {
+  const o = await getOverview(asPeriod(period)), pdf = await renderOverviewPdf(o);
+  if (isLive("telegram")) await sendTelegramPdf(chatId!, pdf, overviewFileName(), `Overall rollout report\n${o.range}\n${num(o.transactions)} transactions, ${num(o.amount)} birr, ${o.iros} IROs visited`);
+}
+export const overviewFailed = (error: string) =>
+  notify(sql, { kind: "report_failed", title: "The overall report could not be sent", body: error, href: "/overview", key: "overview" });
+
 export async function greetManager({ chatId }: Record<string, string>) {
   if (isLive("telegram")) await sendTelegram(chatId!, { text: "Hello! You are connected to EXM. You will receive the team's rollout reports here as a PDF." });
 }

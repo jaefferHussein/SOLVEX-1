@@ -1,12 +1,16 @@
 import Link from "next/link";
 import { ChevronRight, MapPinPlus, RotateCcw } from "lucide-react";
 import { MemberStatusList, StatusBanner } from "@/components/assignment";
+import { HideReminder } from "@/components/hide-reminder";
+import { sql } from "@/lib/db";
 import { getAssignments } from "@/lib/queries";
 import { longDate, today } from "@/lib/time";
 
 /** Only work that is not finished. A visit leaves this page the moment its reports are sent, and stays until then. */
 export default async function Home() {
-  const open = await getAssignments({ openOnly: true, limit: 50 });
+  const [all, [hidden]] = await Promise.all([getAssignments({ openOnly: true, limit: 50 }), sql<{ value: Record<string, string> }[]>`select value from settings where key = 'hidden_reminders'`]);
+  const phase = (a: (typeof all)[number]) => (a.completed_at ? "done" : "pending");
+  const open = all.filter((a) => hidden?.value[a.id] !== phase(a));
   return (
     <>
       <header className="mb-8">
@@ -18,7 +22,7 @@ export default async function Home() {
         <Start type="follow_up" title="Follow-up visit" text="Going back to a place" icon={<RotateCcw size={24} aria-hidden />} />
       </div>
       {open.length === 0 ? <p className="text-muted">Nothing is waiting. Choose a visit above to send the questions to your team.</p> : (
-        <div className="space-y-6">{open.map((a) => <div key={a.id} className="space-y-3"><StatusBanner a={a} />{!a.completed_at && <MemberStatusList a={a} />}</div>)}</div>
+        <div className="space-y-6">{open.map((a) => <div key={a.id} className="space-y-3"><StatusBanner a={a} close={<HideReminder id={a.id} phase={phase(a)} />} />{!a.completed_at && <MemberStatusList a={a} />}</div>)}</div>
       )}
     </>
   );

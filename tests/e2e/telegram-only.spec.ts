@@ -123,6 +123,24 @@ test("WhatsApp is hidden everywhere and Telegram still works", async ({ page }) 
   await page.goto("/");
   await expect(page.getByText("1 approved, ready to send to your manager.")).toBeVisible();
 
+  // The X hides a reminder without deleting anything
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/home-x.png` });
+  await page.getByRole("button", { name: "Hide this reminder" }).click();
+  await expect(page.getByText("Nothing is waiting.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Nothing is waiting.")).toBeVisible();
+  await sql`update assignments set completed_at = null`; // something changed, so it is worth a look again
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Hide this reminder" })).toBeVisible();
+  await sql`update assignments set completed_at = now()`;
+
+  // The overall report goes to the connected manager
+  await page.goto("/overview");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Send to Sara" }).click();
+  await expect(page.getByText("The overall report is on its way to Sara.")).toBeVisible();
+  await expect.poll(async () => (await sql`select status from jobs where kind = 'send_overview'`)[0]?.status).toBe("done");
+
   // Deleting always asks first
   await page.goto("/reports");
   await page.getByRole("checkbox", { name: "Select Meron's report" }).check();
