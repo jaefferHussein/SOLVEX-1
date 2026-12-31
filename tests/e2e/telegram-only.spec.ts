@@ -65,7 +65,7 @@ test("WhatsApp is hidden everywhere and Telegram still works", async ({ page }) 
   await page.goto("/");
   await page.getByRole("link", { name: /Meron.*Ayat IRO/ }).click();
   await page.getByRole("button", { name: "Yes, confirm" }).click();
-  await expect(page.getByText("Meron visited Ayat IRO (Ayat) on")).toContainText(/for a new IRO visit\. The system was orchestrated\. The clerks were not trained on this visit\. The clerks have not started using Afropay for transactions yet\. No problems or challenges were reported\. A follow-up is needed\. The visit was rated 5 out of 5\.$/);
+  await expect(page.getByText("We visited Ayat IRO (Ayat) on")).toContainText(/for a new IRO visit\. We orchestrated the system\. We did not train the clerks on this visit\. The clerks have not started using Afropay for transactions yet\. We found no problems or challenges\. A follow-up is needed\. We rated the visit 5 out of 5\.$/);
   await expect(page.getByText(/simulated/i)).toHaveCount(0); // the free writer is a real feature
   await page.getByRole("button", { name: "Approve report" }).click();
   await page.getByRole("link", { name: "Send to manager" }).click();

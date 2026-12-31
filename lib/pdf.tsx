@@ -15,19 +15,19 @@ Font.registerHyphenationCallback((word) => [word]);
 
 const ink = "#17292f", muted = "#52666d", line = "#d5dee1", brand = "#0c5468", soft = "#eaf3f6", star = "M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z";
 const s = StyleSheet.create({
-  page: { fontFamily: ["Latin", "Ethiopic", "LatinExt"], fontSize: 10.5, lineHeight: 1.5, color: ink, paddingTop: 44, paddingBottom: 60, paddingHorizontal: 52 },
-  band: { backgroundColor: brand, marginTop: -44, marginHorizontal: -52, paddingHorizontal: 52, paddingTop: 30, paddingBottom: 20, marginBottom: 20 },
+  page: { fontFamily: ["Latin", "Ethiopic", "LatinExt"], fontSize: 10.5, lineHeight: 1.45, color: ink, paddingTop: 44, paddingBottom: 60, paddingHorizontal: 52 },
+  band: { backgroundColor: brand, marginTop: -44, marginHorizontal: -52, paddingHorizontal: 52, paddingTop: 24, paddingBottom: 15, marginBottom: 16 },
   brand: { fontFamily: "Unbounded", fontSize: 20, fontWeight: 700, color: "#fff", lineHeight: 1.3 },
   sub: { color: "#d3e6ec" },
   title: { fontSize: 16, fontWeight: 700, lineHeight: 1.3 },
   place: { color: muted, marginBottom: 12 },
-  facts: { flexDirection: "row", borderTopWidth: 1, borderBottomWidth: 1, borderColor: line, paddingVertical: 9, marginBottom: 16 },
+  facts: { flexDirection: "row", borderTopWidth: 1, borderBottomWidth: 1, borderColor: line, paddingVertical: 7, marginBottom: 12 },
   fact: { flex: 1, paddingRight: 8 },
   small: { fontSize: 9, color: muted },
   value: { fontWeight: 700 },
-  summary: { backgroundColor: soft, borderRadius: 5, paddingHorizontal: 14, paddingVertical: 11, marginBottom: 4 },
-  heading: { fontSize: 12, fontWeight: 700, color: brand, marginTop: 13, marginBottom: 3 },
-  row: { flexDirection: "row", borderBottomWidth: 1, borderColor: line, paddingVertical: 3 },
+  summary: { backgroundColor: soft, borderRadius: 5, paddingHorizontal: 14, paddingVertical: 9, marginBottom: 2 },
+  heading: { fontSize: 12, fontWeight: 700, color: brand, marginTop: 10, marginBottom: 2 },
+  row: { flexDirection: "row", borderBottomWidth: 1, borderColor: line, paddingVertical: 2 },
   label: { width: 220, color: muted },
   footer: { position: "absolute", top: 795, left: 52, right: 52, fontSize: 8.5, lineHeight: 1.2, color: muted, textAlign: "center" },
   draft: { position: "absolute", top: 330, left: 90, fontSize: 120, fontWeight: 700, color: "#e4eaec", transform: "rotate(-30deg)" },
@@ -47,10 +47,9 @@ function Body({ k, text }: { k: Parameters<typeof factRows>[0]; text: string }) 
   return <Text>{text}</Text>;
 }
 
-function ReportPdf({ c, draft }: { c: ReportContent; draft: boolean }) {
-  const facts = [["Date", longDate(c.date)], ["Visit type", c.visitType], ["Prepared by", c.preparedBy]] as const;
+function ReportPage({ c, draft }: { c: ReportContent; draft: boolean }) {
+  const facts = [["Date", longDate(c.date)], ["Visit type", c.visitType]] as const;
   return (
-    <Document title={`${c.iroName}, ${longDate(c.date)}`} author={c.preparedBy} creator="SOLVEX">
       <Page size="A4" style={s.page}>
         {draft && <Text fixed style={s.draft}>DRAFT</Text>}
         <View style={s.band}>
@@ -63,17 +62,19 @@ function ReportPdf({ c, draft }: { c: ReportContent; draft: boolean }) {
         {shownSections(c.sections).map(([key, title, text]) => key === "summary" ? (
           <View key={key} style={s.summary}><Text style={{ fontWeight: 700, color: brand }}>{title}</Text><Text>{text}</Text></View>
         ) : (
-          <View key={key}>
-            <Text style={s.heading} minPresenceAhead={30}>{title}</Text>
+          <View key={key} wrap={text.length > 800}>
+            <Text style={s.heading} minPresenceAhead={60}>{title}</Text>
             <Body k={key} text={text} />
           </View>
         ))}
         <Text fixed style={s.footer} render={({ pageNumber, totalPages }) => `${c.iroName}, ${longDate(c.date)}    |    Page ${pageNumber} of ${totalPages}`} />
       </Page>
-    </Document>
   );
 }
 
-export function renderReportPdf(c: ReportContent, opts: { draft: boolean }): Promise<Buffer> {
-  return renderToBuffer(<ReportPdf c={c} draft={opts.draft} />);
+/** One visit, or the whole team's visits in one file. */
+export function renderReportPdf(c: ReportContent | ReportContent[], opts: { draft: boolean }): Promise<Buffer> {
+  const all = [c].flat();
+  const title = all.length === 1 ? `${all[0]!.iroName}, ${longDate(all[0]!.date)}` : "Team rollout report";
+  return renderToBuffer(<Document title={title} author="SOLVEX" creator="SOLVEX">{all.map((x, i) => <ReportPage key={i} c={x} draft={opts.draft} />)}</Document>);
 }

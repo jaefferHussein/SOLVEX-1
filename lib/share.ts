@@ -66,7 +66,7 @@ export async function openShare(token: string): Promise<SharedReport[] | null> {
     if (!s) return null;
     return await sql<SharedReport[]>`
       select i.report_id as id, v.content, i.pdf_path, coalesce(r.approved_version = i.version, false) as current from report_share_items i join reports r on r.id = i.report_id
-      join report_versions v on v.report_id = i.report_id and v.version = i.version where i.share_id = ${s.id} order by v.content->>'date', v.content->>'preparedBy'`;
+      join report_versions v on v.report_id = i.report_id and v.version = i.version where i.share_id = ${s.id} order by v.content->>'date', v.content->>'iroName'`;
   } catch (e) {
     if (missingTable(e)) return null;
     throw e;

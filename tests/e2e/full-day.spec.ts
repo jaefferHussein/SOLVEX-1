@@ -192,6 +192,10 @@ test("a full day with three people, from assignment to the manager's mailbox", a
   await expect(boss.getByText("The internet connection is slow in the afternoon.")).toBeVisible();
   await expect(boss.getByText("4 out of 5", { exact: true })).toHaveCount(3);
   expect(await boss.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await expect(boss.locator("body")).not.toContainText(/Meron|Temesgen|Jaeffer/); // one team, no names
+  const full = await stranger.request.get(new URL(`${new URL(link).pathname}/pdf/all`, link).href);
+  expect((await full.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  if (SHOTS) fs.writeFileSync(`${SHOTS}/team.pdf`, await full.body());
   await shot(boss, "manager-phone");
   const pdfUrl = new URL((await boss.getByRole("link", { name: "Open PDF" }).first().getAttribute("href"))!, link).href;
   const pdf = await stranger.request.get(pdfUrl);
@@ -216,7 +220,7 @@ test("a full day with three people, from assignment to the manager's mailbox", a
   expect(box.messages).toHaveLength(3);
   for (const m of box.messages) { expect(m.Attachments).toBe(1); expect(m.To[0]!.Address).toBe("manager@example.com"); }
   const files = await Promise.all(box.messages.map(async (m) => ((await (await fetch(`http://127.0.0.1:54324/api/v1/message/${m.ID}`)).json()) as { Attachments: { FileName: string }[] }).Attachments[0]!.FileName));
-  expect(files.map((f) => f.slice(11)).sort()).toEqual(["Ayat-IRO_Meron.pdf", "Cherkos-IRO_Temesgen.pdf", "DHL-HQ_Jaeffer.pdf"]);
+  expect(files.map((f) => f.slice(11)).sort()).toEqual(["Ayat-IRO.pdf", "Cherkos-IRO.pdf", "DHL-HQ.pdf"]);
 
   // Find an old report again
   await page.getByLabel("Search reports").fill("cherkos");

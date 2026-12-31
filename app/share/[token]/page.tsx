@@ -11,17 +11,24 @@ export const dynamic = "force-dynamic";
 export default async function Page({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const reports = await openShare(token);
+  const current = reports?.filter((r) => r.current) ?? [];
   return (
     <>
     <header className="bg-side text-white"><div className="mx-auto max-w-3xl px-4 py-7"><h1><Wordmark className="text-3xl" /></h1><p className="mt-2 text-side-ink">Daily Rollout Reports for DHL IROs</p></div></header>
     <main className="mx-auto max-w-3xl px-4 py-8">
       {!reports ? <div className="panel p-6"><h2>This link does not work any more</h2><p className="mt-1 text-muted">It has expired or was turned off. Please ask for a new link.</p></div> : (
         <div className="space-y-8">
+          {current.length > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div><h2 className="text-xl">Team report</h2><p className="text-muted">{current.length} visits: {current.map((r) => r.content.iroName).join(", ")}</p></div>
+              <a className="btn btn-primary" href={`/share/${token}/pdf/all`}>Open full report (PDF)</a>
+            </div>
+          )}
           {reports.map((r) => r.current ? (
             <article key={r.id} className="panel">
               <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line px-5 py-4">
-                <div className="min-w-0"><h2 className="break-words">{r.content.iroName}</h2><p className="text-muted">{r.content.location}</p><p className="text-muted">{r.content.visitType}, {longDate(r.content.date)}. Prepared by {r.content.preparedBy}.</p></div>
-                <a className="btn btn-primary" href={`/share/${token}/pdf/${r.id}`}>Open PDF</a>
+                <div className="min-w-0"><h2 className="break-words">{r.content.iroName}</h2><p className="text-muted">{r.content.location}</p><p className="text-muted">{r.content.visitType}, {longDate(r.content.date)}.</p></div>
+                <a className={`btn ${current.length > 1 ? "" : "btn-primary"}`} href={`/share/${token}/pdf/${r.id}`}>Open PDF</a>
               </header>
               <div className="space-y-5 px-5 py-5">
                 {shownSections(r.content.sections).map(([key, title, text]) => <section key={key}><h3 className="text-brand">{title}</h3><SectionBody k={key} text={text} /></section>)}

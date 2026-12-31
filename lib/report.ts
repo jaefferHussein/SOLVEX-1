@@ -16,7 +16,9 @@ export const SectionsSchema = z.object({
   summary: text.min(1, "The summary cannot be empty."), outlet: text, activities: text, training: text, transactions: text, owner_feedback: text, problems: text, follow_up: text, rating: text,
 });
 export type ReportContent = {
-  date: string; visitType: string; iroName: string; location: string; branchType: string; preparedBy: string;
+  date: string; visitType: string; iroName: string; location: string; branchType: string;
+  /** For the administrator only. The manager sees a report from the whole team. */
+  preparedBy: string;
   /** Reports written before the rating question have no rating. */
   sections: Omit<Sections, "rating"> & { rating?: string };
 };
@@ -202,7 +204,7 @@ export async function getReport(db: Db, id: string): Promise<ReportRow | undefin
 
 export function fileName(c: ReportContent): string {
   const part = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 60);
-  return `${c.date}_${part(c.iroName)}_${part(c.preparedBy)}.pdf`;
+  return `${c.date}_${part(c.iroName)}.pdf`;
 }
 
 export function assertApprovable(r: ReportRow | undefined): asserts r is ReportRow & { content: ReportContent } {

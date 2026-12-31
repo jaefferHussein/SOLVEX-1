@@ -65,7 +65,7 @@ export async function deliverReport({ deliveryId }: Record<string, string>) {
       from: process.env.EMAIL_FROM,
       to: { name: d.recipient_name, address: d.recipient },
       subject: `Afropay ${c.visitType} report: ${c.iroName}, ${longDate(c.date)}`,
-      text: `Dear ${d.recipient_name},\n\nPlease find attached the Afropay rollout report for ${c.iroName}, ${longDate(c.date)}, prepared by ${c.preparedBy}.\n\nSOLVEX`,
+      text: `Dear ${d.recipient_name},\n\nPlease find attached the Afropay rollout report for ${c.iroName}, ${longDate(c.date)}.\n\nSOLVEX`,
       attachments: [{ filename: d.file_name, content: pdf, contentType: "application/pdf" }],
       messageId: `<${d.id}@afors>`,
     });

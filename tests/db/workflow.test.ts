@@ -290,7 +290,7 @@ describe("Test C: other cases", () => {
     await runJobs();
     const [v] = await sql`select v.content from report_versions v join reports r on r.id = v.report_id join submissions s on s.id = r.submission_id join assignment_members am on am.id = s.assignment_member_id where am.member_id = ${w.meron.id}`;
     expect(v!.content.sections).toMatchObject({
-      outlet: "Owner: Sara", activities: "Retrained two clerks.", training: "The clerks' understanding of the system was rated “Good”.", transactions: "How they use Afropay: Better", owner_feedback: "",
+      outlet: "Owner: Sara", activities: "Retrained two clerks.", training: "We rated the clerks' understanding of the system “Good”.", transactions: "How they use Afropay: Better", owner_feedback: "",
       problems: "Refunds.", follow_up: "A follow-up is needed. Reason: Check refunds.", rating: "3 out of 5",
     });
     expect(await count("submissions", `iro_id = '${iro}'`)).toBe(2);
@@ -335,8 +335,8 @@ describe("new IRO questions", () => {
     await runJobs();
     const [v] = await sql`select content from report_versions`;
     expect(v!.content.sections).toMatchObject({
-      outlet: "Owner: Ato Bekele\nService points: 2\nClerks: 4", activities: "The system was orchestrated and the clerks were trained.", training: "They can use it alone.",
-      transactions: "Started using Afropay for transactions: Yes\nPeak hours: Morning", owner_feedback: "Support from the clerks and the owner was rated “Good”.", problems: "No problems or challenges were reported.", follow_up: "No follow-up is needed.", rating: "4 out of 5",
+      outlet: "Owner: Ato Bekele\nService points: 2\nClerks: 4", activities: "We orchestrated the system and trained the clerks.", training: "They can use it alone.",
+      transactions: "Started using Afropay for transactions: Yes\nPeak hours: Morning", owner_feedback: "We rated the support from the clerks and the owner “Good”.", problems: "We found no problems or challenges.", follow_up: "No follow-up is needed.", rating: "4 out of 5",
     });
   });
   it("skips the training question when only the system was set up", async () => {
