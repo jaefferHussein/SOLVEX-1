@@ -143,7 +143,7 @@ describe("Test C: other cases", () => {
     await tap(w.temesgen, "Start");
     await send(w.temesgen, { text: "Cherkos IRO" });
     await tap(tg, "Start"); // continues in the other app, at the second question
-    expect((await lastOut(tg)).body).toMatch(/owner's name/);
+    expect((await lastOut(tg)).body).toMatch(/Who is the owner/);
     await send(tg, { text: "Ato Bekele" });
     await complete(tg, NEW_IRO("x", "x"));
     expect(await count("submissions")).toBe(1);
@@ -281,18 +281,18 @@ describe("Test C: other cases", () => {
     await assign(w, [w.meron.id], { visitType: "follow_up", presetIroId: iro });
     await runJobs();
     await tap(w.meron, "Start");
-    expect((await lastOut(w.meron)).body).toBe("Were you at Cherkos IRO, Cherkos?");
+    expect((await lastOut(w.meron)).body).toBe("Did you visit Cherkos IRO, Cherkos?");
     await tap(w.meron, "Yes");
-    expect((await lastOut(w.meron)).body).toBe("What is the owner's name?"); // name and location are known
+    expect((await lastOut(w.meron)).body).toBe("Who is the owner of the IRO?"); // name and location are known
     await send(w.meron, { text: "Sara" });
-    expect((await lastOut(w.meron)).buttons.map((b) => b.label)).toEqual(["Yes", "No", "I don't know", "Back"]);
+    expect((await lastOut(w.meron)).buttons.map((b) => b.label)).toEqual(["Refresher training", "Technical support", "Refresher training and technical support", "No support provided", "I don't know", "Back"]);
     await send(w.meron, { text: "Retrained two clerks" }); // typed text instead of a button
-    await complete(w.meron, { understanding: "Good", has_problems: "yes", problems: "Refunds", afropay_usage: "Better", follow_up_needed: "yes", follow_up_detail: "Check refunds", rating: "3" });
+    await complete(w.meron, { understanding: "Fairly well", has_problems: "yes", problems: "Refunds", afropay_usage: "With some difficulty", follow_up_needed: "yes", follow_up_detail: "Check refunds", rating: "3" });
     await runJobs();
     const [v] = await sql`select v.content from report_versions v join reports r on r.id = v.report_id join submissions s on s.id = r.submission_id join assignment_members am on am.id = s.assignment_member_id where am.member_id = ${w.meron.id}`;
     expect(v!.content.sections).toMatchObject({
-      outlet: "Owner: Sara", activities: "Retrained two clerks.", training: "We rated the clerks' understanding of the system “Good”.", transactions: "How they use Afropay: Better", owner_feedback: "",
-      problems: "Refunds.", follow_up: "A follow-up is needed. Reason: Check refunds.", rating: "3 out of 5",
+      outlet: "Owner: Sara", activities: "Retrained two clerks.", training: "The clerks understand the system fairly well.", transactions: "How effectively they use Afropay: With some difficulty", owner_feedback: "",
+      problems: "Refunds.", follow_up: "A follow-up visit is required. Reason: Check refunds.", rating: "3 out of 5",
     });
     expect(await count("submissions", `iro_id = '${iro}'`)).toBe(2);
     expect(await count("iros")).toBe(1);
@@ -336,8 +336,8 @@ describe("new IRO questions", () => {
     await runJobs();
     const [v] = await sql`select content from report_versions`;
     expect(v!.content.sections).toMatchObject({
-      outlet: "Owner: Ato Bekele\nService points: 2\nClerks: 4", activities: "We orchestrated the system and trained the clerks.", training: "They can use it alone.",
-      transactions: "Started using Afropay for transactions: Yes\nPeak hours: Morning", owner_feedback: "We rated the support from the clerks and the owner “Good”.", problems: "We found no problems or challenges.", follow_up: "No follow-up is needed.", rating: "4 out of 5",
+      outlet: "Owner: Ato Bekele\nService points: 2\nClerks: 4", activities: "We set up the system and trained the clerks.", training: "They can use it alone.",
+      transactions: "Processing transactions with Afropay: Yes\nPeak hours: Morning", owner_feedback: "The owner and the clerks were very cooperative.", problems: "We encountered no problems or challenges.", follow_up: "No follow-up visit is required.", rating: "4 out of 5",
     });
   });
   it("asks again when somebody answers in Amharic", async () => {
@@ -348,17 +348,29 @@ describe("new IRO questions", () => {
     expect((await lastOut(w.meron)).body).toMatch(/^Please answer in English\.\n\nWhat is the name of the IRO/);
     expect(await count("answers")).toBe(0);
     await send(w.meron, { text: "Ayat IRO" });
-    expect((await lastOut(w.meron)).body).toMatch(/owner's name/);
+    expect((await lastOut(w.meron)).body).toMatch(/Who is the owner/);
   });
   it("skips the training question when only the system was set up", async () => {
     await assign(w, [w.meron.id]);
     await runJobs();
-    await complete(w.meron, NEW_IRO("Ayat IRO", "Ayat", { activities: "orchestrated the system only", peak_hours: "Morning and evening" }));
+    await complete(w.meron, NEW_IRO("Ayat IRO", "Ayat", { activities: "system setup only", peak_hours: "Morning and evening" }));
     await runJobs();
     expect(await count("answers", "question_key = 'training_result'")).toBe(0);
     const [v] = await sql`select content from report_versions`;
     expect(v!.content.sections.training).toBe("There was no training on this visit.");
     expect(v!.content.sections.transactions).toMatch(/Peak hours: Morning and evening/);
+  });
+});
+
+describe("version 2 questions", () => {
+  it("still give a full report", async () => {
+    await useVersion(2);
+    await assign(w, [w.meron.id]);
+    await runJobs();
+    await complete(w.meron, NEW_IRO("Ayat IRO", "Ayat", { activities: "Orchestrated the system only", support_rating: "Good" }));
+    await runJobs();
+    const [v] = await sql`select content from report_versions`;
+    expect(v!.content.sections).toMatchObject({ activities: "We set up the system. We did not train the clerks on this visit.", training: "There was no training on this visit.", owner_feedback: "We rated the support from the clerks and the owner “Good”.", rating: "4 out of 5" });
   });
 });
 
@@ -407,13 +419,13 @@ describe("one-press setup", () => {
   it("updates an older database, keeps the old questions, and can run twice", async () => {
     expect(await needsUpdate()).toBe(false);
     await sql`drop table report_share_items, report_shares`;
-    await sql`delete from questionnaire_templates where version = 2`;
+    await sql`delete from questionnaire_templates where version > 1`;
     await sql`update questionnaire_templates set is_active = true`;
     expect(await needsUpdate()).toBe(true);
     await runUpdate(w.admin);
     await runUpdate(w.admin);
     expect(await needsUpdate()).toBe(false);
-    expect((await sql`select visit_type, version, is_active from questionnaire_templates order by 1, 2`).map((t) => [t.visit_type, t.version, t.is_active])).toEqual([["new_iro", 1, false], ["new_iro", 2, true], ["follow_up", 1, false], ["follow_up", 2, true]]);
+    expect((await sql`select visit_type, version, is_active from questionnaire_templates order by 1, 2`).map((t) => [t.visit_type, t.version, t.is_active])).toEqual([["new_iro", 1, false], ["new_iro", 2, false], ["new_iro", 3, true], ["follow_up", 1, false], ["follow_up", 2, false], ["follow_up", 3, true]]);
   });
   it("turns on automatic retries once, with the secret from the server", async () => {
     process.env.CRON_SECRET = "it's-secret";

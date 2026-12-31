@@ -6,24 +6,24 @@ import { UserError } from "./types";
 
 // One-press setup, so the administrator never has to paste SQL.
 
-const UPDATE = "20261231000003_questions_v2_and_manager_links.sql";
+/** In order. Each file skips what is already there. */
+const UPDATES = ["20261231000003_questions_v2_and_manager_links.sql", "20261231000004_professional_questions.sql"];
 
 /** True until the newest questions and the manager links are in the database. */
 export async function needsUpdate(): Promise<boolean> {
   const [r] = await sql<{ ok: boolean }[]>`
     select to_regclass('public.report_share_items') is not null
-      and (select count(distinct t.visit_type) from questionnaire_templates t join questions q on q.template_id = t.id where t.is_active and q.key = 'rating') = 2 as ok`;
+      and (select count(distinct t.visit_type) from questionnaire_templates t join questions q on q.template_id = t.id where t.is_active and q.options::text ~ 'very_cooperative|very_well') = 2 as ok`;
   return !r!.ok;
 }
 
 export async function runUpdate(adminId: string) {
-  const file = await fs.readFile(path.join(process.cwd(), "supabase/migrations", UPDATE), "utf8");
-  // The file has its own begin and commit for the SQL editor. Here the driver opens the transaction.
-  const text = file.replace(/^(begin|commit);$/gm, "");
+  const files = await Promise.all(UPDATES.map((f) => fs.readFile(path.join(process.cwd(), "supabase/migrations", f), "utf8")));
   await sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(4243)`;
-    await tx.unsafe(text);
-    await audit(tx, adminId, "update", "database", UPDATE);
+    // The files have their own begin and commit for the SQL editor. Here the driver opens the transaction.
+    for (const f of files) await tx.unsafe(f.replace(/^(begin|commit);$/gm, ""));
+    await audit(tx, adminId, "update", "database", UPDATES.at(-1)!);
   });
   if (await needsUpdate()) throw new UserError("The update did not finish. Nothing was lost. Please try again.");
 }

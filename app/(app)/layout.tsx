@@ -20,7 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <Nav unread={n!.unread} name={admin.full_name || admin.email} simulator={simulatorEnabled()} />
         <main className="mx-auto min-w-0 flex-1 px-4 pt-6 pb-28 sm:px-8 lg:max-w-6xl lg:py-10">
           {update && (
-            <div className="mb-6"><Note><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">One update is waiting</p><p>It adds your new questions and the link for your manager. Your reports stay as they are.</p></div><ActionButton className="btn btn-primary" action={updateDatabase}>Update now</ActionButton></div></Note></div>
+            <div className="mb-6"><Note><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">One update is waiting</p><p>It installs the newest questions. Your reports stay as they are.</p></div><ActionButton className="btn btn-primary" action={updateDatabase}>Update now</ActionButton></div></Note></div>
           )}
           {children}
         </main>

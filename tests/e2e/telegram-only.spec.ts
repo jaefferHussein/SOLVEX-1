@@ -21,7 +21,7 @@ test.afterAll(() => sql.end());
 
 test("an older database is updated with one button", async ({ page }) => {
   await sql`drop table report_share_items, report_shares`;
-  await sql`delete from questionnaire_templates where version = 2`;
+  await sql`delete from questionnaire_templates where version > 1`;
   await sql`update questionnaire_templates set is_active = true`;
   await page.goto("/login");
   await page.getByLabel("Email").fill("jaeffer@example.com");
@@ -32,7 +32,7 @@ test("an older database is updated with one button", async ({ page }) => {
   await expect(page.getByText("One update is waiting")).toHaveCount(0);
   expect((await sql`select count(*)::int as n from questions q join questionnaire_templates t on t.id = q.template_id where t.is_active`)[0]!.n).toBe(25);
   await page.goto("/settings/questions");
-  await expect(page.getByText("When are the peak hours? Choose one, or type your own answer.")).toBeVisible();
+  await expect(page.getByText("What are the IRO's peak hours? Select an option, or type your own answer.")).toBeVisible();
 });
 
 test("WhatsApp is hidden everywhere and Telegram still works", async ({ page }) => {
@@ -69,8 +69,8 @@ test("WhatsApp is hidden everywhere and Telegram still works", async ({ page }) 
   const chat = page.getByTestId("chat");
   const last = chat.locator("div.items-start p").last();
   await chat.getByRole("button", { name: "Start" }).last().click();
-  for (const [q, a] of [["name of the IRO", "Ayat IRO"], ["owner's name", "Ato Bekele"], ["located", "Ayat"], ["service points", "2"], ["clerks work", "4"], ["do today", "Orchestrated the system only"],
-    ["started using", "No"], ["peak hours", "Evening"], ["problems", "None"], ["supportive", "Best"], ["follow-up needed", "Yes"], ["Rate this", "5"]] as const) {
+  for (const [q, a] of [["name of the IRO", "Ayat IRO"], ["Who is the owner", "Ato Bekele"], ["located", "Ayat"], ["service points", "2"], ["clerks work", "4"], ["complete today", "System setup only"],
+    ["started processing", "No"], ["peak hours", "Evening"], ["problems", "None"], ["cooperative", "Cooperative"], ["follow-up visit required", "Yes"], ["rate this visit", "5"]] as const) {
     await expect(last).toContainText(q);
     await page.getByLabel("Message", { exact: true }).fill(a);
     await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -81,7 +81,7 @@ test("WhatsApp is hidden everywhere and Telegram still works", async ({ page }) 
   await page.goto("/");
   await page.getByRole("link", { name: /Meron.*Ayat IRO/ }).click();
   await page.getByRole("button", { name: "Yes, confirm" }).click();
-  await expect(page.getByText("We visited Ayat IRO (Ayat) on")).toContainText(/for a new IRO visit\. We orchestrated the system\. We did not train the clerks on this visit\. The clerks have not started using Afropay for transactions yet\. We found no problems or challenges\. A follow-up is needed\. We rated the visit 5 out of 5\.$/);
+  await expect(page.getByText("We visited Ayat IRO (Ayat) on")).toContainText(/for a new IRO visit\. We set up the system\. We did not train the clerks on this visit\. The clerks have not started processing transactions with Afropay yet\. We encountered no problems or challenges\. A follow-up visit is required\. We rated the visit 5 out of 5\.$/);
   await expect(page.getByText(/simulated/i)).toHaveCount(0); // the free writer is a real feature
   await page.getByRole("button", { name: "Approve report" }).click();
   await page.goto("/");

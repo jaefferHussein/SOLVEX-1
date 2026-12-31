@@ -18,9 +18,9 @@ test.beforeAll(async () => {
 test.afterAll(() => sql.end());
 
 const ANSWERS: Record<string, string> = {
-  "owner's name": "Ato Bekele", "How many service points": "2", "How many clerks": "4", "What did you do today": "Orchestrated the system and trained the clerks",
-  "How did the training go": "The clerks can use it alone", "Have the clerks started": "Yes", "When are the peak hours": "I don't know", "What problems": "Internet is slow",
-  "How supportive": "Good", "Is a follow-up": "No", "Rate this visit": "4",
+  "Who is the owner": "Ato Bekele", "How many service points": "2", "How many clerks": "4", "What work did you complete": "System setup and clerk training",
+  "How did the training go": "The clerks can use it alone", "Have the clerks started": "Yes", "peak hours": "I don't know", "What problems": "Internet is slow",
+  "How cooperative": "Very cooperative", "Is a follow-up": "No", "How would you rate": "4 - Very good",
 };
 const answerFor = (question: string, own: Record<string, string>) => {
   const hit = Object.entries({ ...ANSWERS, ...own }).find(([k]) => question.includes(k));
@@ -110,7 +110,7 @@ test("a full day with three people, from assignment to the manager's mailbox", a
 
   // Jaeffer answers inside SOLVEX
   await page.getByRole("link", { name: "Continue my report" }).click();
-  const own = { "What is the name": "DHL HQ", "Where is it": "Gerji", "What kind": "DHL Headquarters" };
+  const own = { "What is the name": "DHL HQ", "Where is the IRO": "Gerji", "What kind": "DHL Headquarters" };
   await expect(page.getByRole("button", { name: "Submit my report" })).toBeDisabled();
   const done = new Set<string>();
   for (let i = 0; i < 25; i++) {
@@ -134,7 +134,7 @@ test("a full day with three people, from assignment to the manager's mailbox", a
   await expect(page.getByText("Your report is submitted")).toBeVisible();
 
   // The dashboard stays open in one tab while the phones answer in another
-  await phone(page, "Temesgen", "WhatsApp", { "What is the name": "Cherkos IRO", "Where is it": "Cherkos, near the church", "What kind": "IRO" });
+  await phone(page, "Temesgen", "WhatsApp", { "What is the name": "Cherkos IRO", "Where is the IRO": "Cherkos, near the church", "What kind": "IRO" });
   await page.goto("/");
   await expect(page.getByText("2 of 3 received. Waiting for Meron.")).toBeVisible();
   await expect(page.getByText("ALL TEAM REPORTS RECEIVED")).toHaveCount(0);
@@ -147,7 +147,7 @@ test("a full day with three people, from assignment to the manager's mailbox", a
   await phoneTab.goto("/simulator");
   await phoneTab.getByRole("link", { name: "Meron Telegram" }).click();
   await expect(phoneTab.getByText(/Reminder for Meron/)).toBeVisible();
-  await phone(phoneTab, "Meron", "Telegram", { "What is the name": "Ayat IRO", "Where is it": "Ayat", "What kind": "IRO" });
+  await phone(phoneTab, "Meron", "Telegram", { "What is the name": "Ayat IRO", "Where is the IRO": "Ayat", "What kind": "IRO" });
   await phoneTab.close();
 
   // No reload here: Realtime must bring the news

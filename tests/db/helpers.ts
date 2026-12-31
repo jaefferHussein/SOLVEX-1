@@ -18,7 +18,7 @@ export type Person = { id: string; from: string; channel: "whatsapp" | "telegram
 export type World = { admin: string; jaeffer: string; temesgen: Person; meron: Person };
 
 export async function reset(): Promise<World> {
-  await useVersion(2);
+  await useVersion(3);
   await sql`truncate report_shares, assignments, iros, team_members, notifications, jobs, inbound_events, settings, integrations, audit_log cascade`;
   await sql`delete from auth.users where email = 'test-admin@example.com'`;
   const admin = crypto.randomUUID();
@@ -54,8 +54,8 @@ export async function tap(p: Person, label: string) {
 }
 
 export const NEW_IRO = (name: string, location: string, over: Record<string, string> = {}): Record<string, string> => ({
-  iro_name: name, owner_name: "Ato Bekele", iro_location: location, service_points: "2", clerks: "4", activities: "Orchestrated the system and trained the clerks",
-  training_result: "They can use it alone", afropay_in_use: "yes", peak_hours: "Morning", problems: "Internet is slow", support_rating: "Good", follow_up_needed: "no", rating: "4", ...over,
+  iro_name: name, owner_name: "Ato Bekele", iro_location: location, service_points: "2", clerks: "4", activities: "System setup and clerk training",
+  training_result: "They can use it alone", afropay_in_use: "yes", peak_hours: "Morning", problems: "Internet is slow", support_rating: "Very cooperative", follow_up_needed: "no", rating: "4", ...over,
 });
 /** Answers for version 1 of the questions. Reports started before the change still use it. */
 export const OLD_NEW_IRO = (name: string, location: string, over: Record<string, string> = {}): Record<string, string> => ({

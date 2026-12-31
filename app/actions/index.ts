@@ -374,7 +374,7 @@ export async function saveAdminChannel(input: unknown): Promise<ActionResult> {
 }
 
 export async function updateDatabase(): Promise<ActionResult> {
-  return adminAction(async (admin) => { await runUpdate(admin.id); return { message: "Done. The new questions and manager links are ready." }; });
+  return adminAction(async (admin) => { await runUpdate(admin.id); return { message: "Done. The newest questions are ready." }; });
 }
 export async function enableRetries(): Promise<ActionResult> {
   return adminAction(async (admin) => {

@@ -6,7 +6,7 @@ import { notify } from "./notify";
 import { isNone } from "./questionnaire";
 import type { SectionKey, Sections } from "./sections";
 import { longDate } from "./time";
-import { SYSTEM_ONLY } from "./writer";
+import { setupOnly } from "./writer";
 import { BRANCH_LABEL, UserError, VISIT_LABEL, type VisitType } from "./types";
 
 export const NOT_PROVIDED = "Not provided";
@@ -77,9 +77,9 @@ export function buildFacts(s: SubmissionData) {
   const asked = (...keys: string[]) => s.questions.some((q) => keys.includes(q.key));
   const inUse = answers.get("afropay_in_use")?.value;
   const usage = [
-    asked("afropay_in_use") && `Started using Afropay for transactions: ${inUse === true ? "Yes" : inUse === false ? "No" : NOT_PROVIDED}`,
+    asked("afropay_in_use") && `Processing transactions with Afropay: ${inUse === true ? "Yes" : inUse === false ? "No" : NOT_PROVIDED}`,
     asked("peak_hours") && `Peak hours: ${or(get("peak_hours"))}`,
-    asked("afropay_usage") && `How they use Afropay: ${or(get("afropay_usage"))}`,
+    asked("afropay_usage") && `How effectively they use Afropay: ${or(get("afropay_usage"))}`,
   ].filter(Boolean).join("\n");
   const transactions =
     !asked("transactions_made") ? usage
@@ -88,14 +88,14 @@ export function buildFacts(s: SubmissionData) {
     : NOT_PROVIDED;
   const problems = answers.get("has_problems")?.value === false ? "None" : get("problems");
   const support = get("support_given");
-  const noTraining = answers.get("activities")?.value === SYSTEM_ONLY;
-  const rating = asked("rating") ? (get("rating") ? `${get("rating")} out of 5` : NOT_PROVIDED) : "";
+  const noTraining = setupOnly(answers.get("activities")?.value);
+  const rating = asked("rating") ? (answers.get("rating")?.value ? `${answers.get("rating")!.value} out of 5` : NOT_PROVIDED) : "";
   const earlier = get("earlier_problems");
   const followUpNeeded = answers.get("follow_up_needed")?.value;
   const source: Source = {
     activities: [["Activities", get("activities")], ["Support, retraining or other activities given", support]],
     training: [["People trained", get("people_trained")], ["Topics", get("training_topics")], ["Result", noTraining ? "There was no training on this visit." : get("training_result")], ["Understanding of the system", withLabel("Understanding of the system", get("understanding"))]],
-    owner_feedback: [["Feedback from the owner or responsible person", get("owner_feedback")], ["Support from the clerks and the owner", withLabel("How supportive they are", get("support_rating"))]],
+    owner_feedback: [["Feedback from the owner or responsible person", get("owner_feedback")], ["Support from the clerks and the owner", withLabel("Cooperation", get("support_rating"))]],
     problems: [["Problems found", problems && isNone(problems) ? "No problems or challenges were reported." : problems], ["Earlier problems", earlier]],
     follow_up: [["Decision", followUpNeeded === undefined || followUpNeeded === null ? null : followUpNeeded ? "A follow-up visit is needed." : "No follow-up is needed."], ["Details", get("follow_up_detail")]],
   };
