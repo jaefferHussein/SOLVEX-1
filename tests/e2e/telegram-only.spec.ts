@@ -131,7 +131,18 @@ test("WhatsApp is hidden everywhere and Telegram still works", async ({ page }) 
   await expect(page.getByText("Nothing is waiting.")).toBeVisible();
   await sql`update assignments set completed_at = null`; // something changed, so it is worth a look again
   await page.reload();
-  await expect(page.getByRole("button", { name: "Hide this reminder" })).toBeVisible();
+  await sql`update assignment_members set status = 'in_progress'`;
+  await page.reload();
+  await page.getByRole("button", { name: "Remove this reminder" }).click(); // pending: hide or cancel
+  await expect(page.getByText("Still waiting for Meron.")).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/pending-x.png` });
+  await page.getByRole("button", { name: "Cancel the visit" }).click();
+  await expect(page.getByRole("heading", { name: "Are you sure you want to cancel this visit?" })).toBeVisible();
+  await page.getByRole("button", { name: "No, keep it" }).click();
+  await page.getByRole("button", { name: "Remove this reminder" }).click();
+  await page.getByRole("button", { name: "Hide from Home" }).click();
+  await expect(page.getByText("Nothing is waiting.")).toBeVisible();
+  await sql`update assignment_members set status = 'submitted'`;
   await sql`update assignments set completed_at = now()`;
 
   // The overall report goes to the connected manager
@@ -156,4 +167,33 @@ test("WhatsApp is hidden everywhere and Telegram still works", async ({ page }) 
   await expect(page).toHaveURL(/\/reports$/);
   await expect(page.getByText("No reports yet")).toBeVisible();
   expect((await sql`select count(*)::int as n from submissions`)[0]!.n).toBe(0);
+
+  // Change the login password: the old one stops working, the new one works
+  await page.goto("/settings");
+  const change = async (current: string, next: string, again = next) => {
+    await page.getByLabel("Current password").fill(current);
+    await page.getByLabel("New password", { exact: true }).fill(next);
+    await page.getByLabel("New password again").fill(again);
+    await page.getByRole("button", { name: "Change password" }).click();
+  };
+  const alert = page.locator("form").getByRole("alert");
+  await change("correct-horse-battery", "a-brand-new-password", "a-brand-new-passwort");
+  await expect(alert).toHaveText("The two new passwords are not the same.");
+  await change("wrong-wrong-wrong", "a-brand-new-password");
+  await expect(alert).toHaveText("The current password is not correct.");
+  await change("correct-horse-battery", "short");
+  await expect(alert).toHaveText("The new password needs at least 10 characters.");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/password.png`, fullPage: true });
+  await change("correct-horse-battery", "a-brand-new-password");
+  await expect(page.getByText("Your password is changed.")).toBeVisible();
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/login/);
+  await page.getByLabel("Email").fill("jaeffer@example.com");
+  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByText("The email or password is not correct.")).toBeVisible();
+  await page.getByLabel("Email").fill("jaeffer@example.com");
+  await page.getByLabel("Password").fill("a-brand-new-password");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByRole("heading", { name: /^Today, / })).toBeVisible();
 });

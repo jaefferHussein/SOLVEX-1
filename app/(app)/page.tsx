@@ -22,7 +22,7 @@ export default async function Home() {
         <Start type="follow_up" title="Follow-up visit" text="Going back to a place" icon={<RotateCcw size={24} aria-hidden />} />
       </div>
       {open.length === 0 ? <p className="text-muted">Nothing is waiting. Choose a visit above to send the questions to your team.</p> : (
-        <div className="space-y-6">{open.map((a) => <div key={a.id} className="space-y-3"><StatusBanner a={a} close={<HideReminder id={a.id} phase={phase(a)} />} />{!a.completed_at && <MemberStatusList a={a} />}</div>)}</div>
+        <div className="space-y-6">{open.map((a) => <div key={a.id} className="space-y-3"><StatusBanner a={a} close={<HideReminder id={a.id} phase={phase(a)} waiting={a.members.filter((m) => !["submitted", "excused"].includes(m.status)).map((m) => m.full_name)} received={a.reports.length || a.members.filter((m) => m.has_submitted).length} />} />{!a.completed_at && <MemberStatusList a={a} />}</div>)}</div>
       )}
     </>
   );

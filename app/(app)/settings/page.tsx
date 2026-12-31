@@ -3,6 +3,8 @@ import Link from "next/link";
 import { enableRetries, testIntegration } from "@/app/actions";
 import { ActionButton } from "@/components/client";
 import { ConnectManager } from "@/components/manager-chat";
+import { PasswordForm } from "@/components/password-form";
+import { requireAdmin } from "@/lib/auth";
 import { ManagerForm } from "@/components/manager-form";
 import { AdminChannelForm } from "@/components/settings-form";
 import { Badge, PageHead } from "@/components/ui";
@@ -19,6 +21,7 @@ const PROVIDERS: [Provider, string, string][] = [
   ["email", "Email", "Optional. Sends approved PDFs to your manager. You can also share a link instead."], ["ai", "AI writing (optional, paid)", "You do not need this. EXM already writes every report from the answers, for free."],
 ];
 export default async function Page() {
+  const admin = await requireAdmin();
   const [manager, [channel], integrations, retries, chat] = await Promise.all([
     getManager(), sql<{ channel: "whatsapp" | "telegram" | null }[]>`select value->>'channel' as channel from settings where key = 'admin_channel'`,
     sql<{ provider: Provider; verified_at: Date | null; last_error: string | null }[]>`select * from integrations`,
@@ -53,6 +56,7 @@ export default async function Page() {
       <h2 className="mt-10 mb-2">Questionnaires</h2>
       <p className="mb-3 text-muted">Change how questions are worded. Finished reports keep the wording that was used.</p>
       <Link className="btn" href="/settings/questions">Edit questions</Link>
+      <section className="panel mt-10 p-5"><h2>Login password</h2><p className="mt-1 mb-4 text-muted">You log in as {admin.email}.</p><PasswordForm email={admin.email} /></section>
     </>
   );
 }

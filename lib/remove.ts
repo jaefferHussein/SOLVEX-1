@@ -33,6 +33,9 @@ async function deleteOne(tx: Tx, reportId: string, adminId: string): Promise<str
     union select pdf_path from report_share_items where report_id = ${reportId}`;
 
   await tx`update assignment_members set step = 'start', current_key = null, current_submission_id = null where id = ${r.am_id} and current_submission_id = ${r.submission_id} and status not in ('submitted', 'excused')`;
+  // The chat log repeats the answers, so that part goes as well.
+  await tx`delete from messages m using submissions s, assignment_members am where s.id = ${r.submission_id} and am.id = s.assignment_member_id and m.member_id = am.member_id
+    and (m.assignment_member_id is null or m.assignment_member_id = am.id) and m.status <> 'queued' and m.created_at between s.created_at and coalesce(s.submitted_at, now())`;
   await tx`delete from submissions where id = ${r.submission_id}`; // answers, report, versions and link entries follow
   await tx`delete from notifications where href in (${`/submissions/${r.submission_id}`}, ${`/reports/${reportId}`})`;
   await tx`delete from report_shares s where not exists (select 1 from report_share_items i where i.share_id = s.id)`;

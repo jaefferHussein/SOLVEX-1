@@ -101,6 +101,29 @@ export async function excuse(amId: string, reason: string, adminId: string) {
   });
 }
 
+/** Stops waiting. Reports already received stay; without any, the whole visit is deleted. */
+export async function cancelVisit(assignmentId: string, adminId: string): Promise<"deleted" | "closed"> {
+  const deleted = await sql.begin(async (tx) => {
+    const members = await tx<{ id: string }[]>`select id from assignment_members where assignment_id = ${assignmentId} order by id for no key update`;
+    if (!members.length) throw new UserError("This visit no longer exists.");
+    const [done] = await tx`select 1 from submissions where assignment_member_id = any(${members.map((m) => m.id)}) and submitted_at is not null limit 1`;
+    if (done) return false;
+    // What people typed in the chat is not tied to the visit, so it is removed by person and time.
+    await tx`delete from messages m using assignment_members am, assignments a where am.id = any(${members.map((x) => x.id)}) and a.id = am.assignment_id
+      and m.member_id = am.member_id and m.direction = 'in' and m.created_at >= a.created_at`;
+    await tx`delete from assignments where id = ${assignmentId}`; // questions, unfinished answers and messages follow
+    await tx`delete from notifications where href like ${`/assignments/${assignmentId}%`}`;
+    await audit(tx, adminId, "cancel", "assignment", assignmentId, { deleted: true });
+    return true;
+  });
+  if (deleted) return "deleted";
+  const open = await sql<{ id: string; reported: boolean }[]>`
+    select am.id, exists (select 1 from submissions s where s.assignment_member_id = am.id and s.submitted_at is not null) as reported
+    from assignment_members am where am.assignment_id = ${assignmentId} and am.status not in ('submitted', 'excused')`;
+  for (const m of open) await (m.reported ? markFinished(m.id, adminId) : excuse(m.id, "Visit cancelled", adminId));
+  return "closed";
+}
+
 /** For someone who submitted a report but never answered "Did you visit another location?". */
 export async function markFinished(amId: string, adminId: string) {
   await sql.begin(async (tx) => {

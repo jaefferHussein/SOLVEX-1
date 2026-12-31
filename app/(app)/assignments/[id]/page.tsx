@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { generateEarly } from "@/app/actions";
 import { MemberStatusList, StatusBanner } from "@/components/assignment";
+import { CancelVisit } from "@/components/hide-reminder";
 import { ActionButton } from "@/components/client";
 import { Badge, PageHead, ReportBadge } from "@/components/ui";
 import { sql } from "@/lib/db";
@@ -29,6 +30,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="mb-8"><StatusBanner a={a} showTitle={false} /></div>
       <h2 className="mb-3">Team</h2>
       <MemberStatusList a={a} />
+      {!a.completed_at && <div className="mt-4"><CancelVisit id={a.id} waiting={a.members.filter((m) => !["submitted", "excused"].includes(m.status)).map((m) => m.full_name)} received={visits.reduce((n, v) => n + v.subs.length, 0)} /></div>}
       {visits.length > 0 && (
         <section className="mt-10">
           <h2 className="mb-3">Locations visited</h2>

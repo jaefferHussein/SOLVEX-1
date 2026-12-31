@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { answerAll, assign, complete, completeInternal, count, lastOut, NEW_IRO, OLD_NEW_IRO, reset, runJobs, send, sql, tap, useVersion, type World } from "./helpers";
 import { approveReport, queueDelivery, queueToChat } from "@/lib/deliver";
-import { excuse, markFinished, remind, remindAll } from "@/lib/assignments";
+import { cancelVisit, excuse, markFinished, remind, remindAll } from "@/lib/assignments";
 import { applyStatus, messageFailed } from "@/lib/messages";
 import { addVersion, getReport } from "@/lib/report";
 import { activeShares, createShare, markShared, openShare, revokeShare } from "@/lib/share";
@@ -528,6 +528,8 @@ describe("deleting reports", () => {
     expect(await count("answers", `submission_id not in (select id from submissions)`)).toBe(0);
     expect(await openShare(token)).toBeNull();
     await expect(loadPdf(path)).rejects.toThrow();
+    expect(await count("messages", `member_id = '${w.temesgen.id}' and body ilike '%cherkos%'`)).toBe(0); // also not in the chat log
+    expect(await count("messages", `member_id = '${w.meron.id}' and body ilike '%ayat%'`)).toBeGreaterThan(0);
     expect((await sql`select name from iros`).map((i) => i.name)).toEqual(["Ayat IRO"]);
     expect(await count("notifications", `href = '/reports/${first}'`)).toBe(0);
     expect(await count("audit_log", "action = 'delete' and entity = 'report'")).toBe(1);
@@ -553,6 +555,30 @@ describe("deleting reports", () => {
     await tap(w.meron, "No");
     await runJobs();
     expect(await count("reports", "status = 'ready'")).toBe(2);
+  });
+});
+
+describe("cancelling a visit", () => {
+  it("deletes a visit nobody reported, also with half an answer", async () => {
+    const a = await assign(w, [w.temesgen.id, w.meron.id]);
+    await runJobs();
+    await tap(w.meron, "Start");
+    await send(w.meron, { text: "Ayat IRO" });
+    const { buttons } = await lastOut(w.meron);
+    expect(await cancelVisit(a, w.admin)).toBe("deleted");
+    for (const t of ["assignments", "submissions", "answers", "messages"]) expect(await count(t)).toBe(0);
+    await send(w.meron, { action: buttons[0]!.id }); // an old button in the chat does no harm
+    expect((await lastOut(w.meron)).body).toMatch(/no open questionnaire/);
+    await expect(cancelVisit(a, w.admin)).rejects.toThrow(/no longer exists/);
+  });
+  it("keeps received reports and stops waiting for the rest", async () => {
+    const a = await assign(w, [w.temesgen.id, w.meron.id]);
+    await runJobs();
+    await complete(w.temesgen, NEW_IRO("Cherkos IRO", "Cherkos"));
+    expect(await cancelVisit(a, w.admin)).toBe("closed");
+    await runJobs();
+    expect(await statuses(a)).toEqual({ Temesgen: "submitted", Meron: "excused" });
+    expect(await count("reports", "status = 'ready'")).toBe(1);
   });
 });
 

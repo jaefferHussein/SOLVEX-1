@@ -2,7 +2,9 @@
 import { headers } from "next/headers";
 import { z } from "zod";
 import { adminAction, type ActionResult } from "@/lib/action";
-import { createAssignment, createInvite, excuse, markFinished, remind, remindAll } from "@/lib/assignments";
+import { cancelVisit as stopVisit, createAssignment, createInvite, excuse, markFinished, remind, remindAll } from "@/lib/assignments";
+import { supabaseServer } from "@/lib/auth";
+import { supabasePublic } from "@/lib/supabase-admin";
 import { testAi } from "@/lib/ai";
 import { isLive, simulatorEnabled } from "@/lib/channels/config";
 import { requestReport } from "@/lib/completion";
@@ -366,6 +368,29 @@ export async function sendOverview(period: string): Promise<ActionResult> {
     await enqueue(sql, "send_overview", { chatId: chat.chatId, period: asPeriod(period) }, { lane: "manager" });
     await audit(sql, admin.id, "send", "overview", asPeriod(period));
     return { message: `The overall report is on its way to ${chat.name}.` };
+  });
+}
+
+export async function cancelVisit(assignmentId: string): Promise<ActionResult> {
+  return adminAction(async (admin) => {
+    const r = await stopVisit(parse(id, assignmentId), admin.id);
+    return { data: r, message: r === "deleted" ? "The visit is cancelled." : "Cancelled for the others. The reports you received are kept." };
+  });
+}
+
+/** Needs the current password, so an unlocked phone is not enough. */
+export async function changePassword(current: string, next: string): Promise<ActionResult> {
+  return adminAction(async (admin) => {
+    const pw = parse(z.string().min(10, "The new password needs at least 10 characters.").max(72, "The new password is too long. Use at most 72 characters."), next);
+    if (pw === current) throw new UserError("Choose a password that is different from the current one.");
+    const { error: wrong } = await supabasePublic().auth.signInWithPassword({ email: admin.email, password: parse(z.string(), current) });
+    if (wrong) throw new UserError(wrong.status === 400 ? "The current password is not correct." : "The password cannot be checked right now. Please try again in a moment.");
+    const supabase = await supabaseServer();
+    const { error } = await supabase.auth.updateUser({ password: pw });
+    if (error) throw new UserError(error.code === "weak_password" ? "This password is too easy to guess. Choose a longer or less common one." : "The password could not be changed. Log out, log in again and try once more.");
+    await supabase.auth.signOut({ scope: "others" });
+    await audit(sql, admin.id, "change_password", "profile", admin.id);
+    return { message: "Your password is changed. Use the new one next time you log in." };
   });
 }
 
