@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { json, sql, type Tx } from "./db";
 import { ENGLISH_ONLY, notEnglish, optionsOf } from "./engine";
+import { connectManager } from "./manager";
 import { queueMessage } from "./messages";
 import { notify } from "./notify";
 import {
@@ -148,7 +149,10 @@ async function linkTelegram(tx: Tx, msg: Inbound) {
   const token = msg.text!.slice(7).trim();
   const [t] = await tx<{ member_id: string }[]>`
     update telegram_link_tokens set used_at = now() where token_hash = ${hashToken(token)} and used_at is null and expires_at > now() returning member_id`;
-  if (!t) return;
+  if (!t) {
+    await connectManager(tx, token, { chatId: msg.from, username: msg.username });
+    return;
+  }
   // One Telegram account belongs to one person; the newest invitation wins.
   await tx`update team_members set telegram_chat_id = null, telegram_username = null, telegram_linked_at = null where telegram_chat_id = ${msg.from} and id <> ${t.member_id}`;
   const [m] = await tx<{ full_name: string }[]>`

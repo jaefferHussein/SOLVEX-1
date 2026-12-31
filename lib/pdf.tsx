@@ -53,7 +53,7 @@ function ReportPage({ c, draft }: { c: ReportContent; draft: boolean }) {
       <Page size="A4" style={s.page}>
         {draft && <Text fixed style={s.draft}>DRAFT</Text>}
         <View style={s.band}>
-          <Text style={s.brand}>SOLVEX</Text>
+          <Text style={s.brand}>EXM</Text>
           <Text style={s.sub}>Daily Rollout Report for DHL IROs</Text>
         </View>
         <Text style={s.title}>{c.iroName}</Text>
@@ -76,5 +76,5 @@ function ReportPage({ c, draft }: { c: ReportContent; draft: boolean }) {
 export function renderReportPdf(c: ReportContent | ReportContent[], opts: { draft: boolean }): Promise<Buffer> {
   const all = [c].flat();
   const title = all.length === 1 ? `${all[0]!.iroName}, ${longDate(all[0]!.date)}` : "Team rollout report";
-  return renderToBuffer(<Document title={title} author="SOLVEX" creator="SOLVEX">{all.map((x, i) => <ReportPage key={i} c={x} draft={opts.draft} />)}</Document>);
+  return renderToBuffer(<Document title={title} author="EXM" creator="EXM">{all.map((x, i) => <ReportPage key={i} c={x} draft={opts.draft} />)}</Document>);
 }

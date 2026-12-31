@@ -63,7 +63,7 @@ test("a full day with three people, from assignment to the manager's mailbox", a
   await page.getByLabel("Email").fill("jaeffer@example.com");
   await page.getByLabel("Password").fill("correct-horse-battery");
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("heading", { name: "SOLVEX" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "EXM" })).toBeVisible();
 
   // Register members with the Add New Member button
   await page.getByRole("link", { name: "Team Members" }).click();
@@ -99,7 +99,7 @@ test("a full day with three people, from assignment to the manager's mailbox", a
   await page.goto("/");
   await page.getByRole("link", { name: "New IRO visit" }).click();
   for (const n of [/Jaeffer/, /Temesgen/, /Meron/]) await page.getByRole("checkbox", { name: n }).check();
-  await expect(page.getByText("Internal report: answer inside SOLVEX.")).toBeVisible();
+  await expect(page.getByText("Internal report: answer inside EXM.")).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "Temesgen" }).getByRole("checkbox", { name: "Telegram" })).toBeDisabled();
   await shot(page, "new-assignment");
   await page.getByRole("button", { name: /Preview/ }).click();
@@ -108,7 +108,7 @@ test("a full day with three people, from assignment to the manager's mailbox", a
   await expect(page.getByText("REPORTS STILL PENDING")).toBeVisible();
   const assignment = page.url();
 
-  // Jaeffer answers inside SOLVEX
+  // Jaeffer answers inside EXM
   await page.getByRole("link", { name: "Continue my report" }).click();
   const own = { "What is the name": "DHL HQ", "Where is the IRO": "Gerji", "What kind": "DHL Headquarters" };
   await expect(page.getByRole("button", { name: "Submit my report" })).toBeDisabled();

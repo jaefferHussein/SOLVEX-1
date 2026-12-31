@@ -8,10 +8,11 @@ import { isLive, simulatorEnabled } from "@/lib/channels/config";
 import { requestReport } from "@/lib/completion";
 import { handleInbound } from "@/lib/conversation";
 import { json, sql } from "@/lib/db";
-import { approveReport, getManager, queueDelivery, testEmail } from "@/lib/deliver";
+import { approveReport, getManager, queueDelivery, queueToChat, testEmail } from "@/lib/deliver";
 import { parseAnswer, unknownAnswer } from "@/lib/engine";
 import { addAlias, linkSubmission, recheckVisit } from "@/lib/iro";
 import { enqueue } from "@/lib/jobs";
+import { createManagerInvite, disconnectManager, getManagerChat } from "@/lib/manager";
 import { queueMessage, setIntegration } from "@/lib/messages";
 import { audit, clearNotification } from "@/lib/notify";
 import { finishMember, loadContext, lockMember, saveAnswer, startSubmission, submitSubmission } from "@/lib/questionnaire";
@@ -334,6 +335,22 @@ export async function stopShare(shareId: string): Promise<ActionResult> {
   return adminAction(async (admin) => { await revokeShare(parse(id, shareId), admin.id); return { message: "The link is turned off." }; });
 }
 
+export async function inviteManager(): Promise<ActionResult> {
+  return adminAction(async () => ({ data: await createManagerInvite() }));
+}
+export async function removeManagerChat(): Promise<ActionResult> {
+  return adminAction(async (admin) => { await disconnectManager(); await audit(sql, admin.id, "disconnect", "settings", "manager_chat"); return { message: "Your manager is disconnected from Telegram." }; });
+}
+export async function sendToManagerChat(reportIds: string[], allowRepeat: boolean): Promise<ActionResult> {
+  return adminAction(async (admin) => {
+    const ids = parse(z.array(id).min(1, "Select at least one report.").max(50), reportIds);
+    const chat = await getManagerChat();
+    if (!chat) throw new UserError("Connect your manager in Telegram first.");
+    await sql.begin((tx) => queueToChat(tx, ids, admin.id, chat, allowRepeat));
+    return { message: `The PDF is on its way to ${chat.name}.` };
+  });
+}
+
 // ---- Notifications ----------------------------------------------------------------
 
 export async function markRead(notificationId: string | "all"): Promise<ActionResult> {
@@ -351,8 +368,9 @@ export async function saveManager(input: unknown): Promise<ActionResult> {
       name: z.string().trim().min(2, "Enter your manager's name.").max(100),
       email: z.union([z.literal(""), z.email("Enter a valid email address for your manager.")]),
       telegram: z.string().trim().transform((v) => v.replace(/^(https?:\/\/)?t\.me\//i, "").replace(/^@/, "")).refine((v) => v === "" || /^[a-z]\w{3,31}$/i.test(v), "Enter the Telegram username, for example @sara_manager."),
-    }).refine((v) => v.email || v.telegram, "Add your manager's Telegram username or email."), input);
+    }), input);
     await saveSetting("manager", m);
+    await sql`update settings set value = jsonb_set(value, '{name}', ${json(m.name)}::jsonb) where key = 'manager_chat'`;
     await audit(sql, admin.id, "update", "settings", "manager");
     return { message: `${m.name} is saved as your manager.` };
   });
@@ -403,7 +421,7 @@ export async function testIntegration(provider: "whatsapp" | "telegram" | "email
     }
     const [me] = await sql<{ id: string; whatsapp_number: string | null; telegram_chat_id: string | null }[]>`select * from team_members where profile_id = ${admin.id}`;
     if (!me || !(provider === "whatsapp" ? me.whatsapp_number : me.telegram_chat_id)) throw new UserError("Set up this channel on your own member profile first. The test message goes to you.");
-    const text = "This is a test from SOLVEX.";
+    const text = "This is a test from EXM.";
     await queueMessage(sql, { memberId: me.id, channel: provider, test: true, out: { text, template: { name: "afors_notice", params: [text] } } });
     return { message: provider === "whatsapp" ? "Test sent. It becomes Verified when Meta reports that it was delivered." : "Test sent." };
   });
@@ -443,6 +461,7 @@ export async function simulateTelegramStart(token: string): Promise<ActionResult
     const chat = `sim-${crypto.randomUUID()}`;
     await handleInbound({ channel: "telegram", eventId: `sim-${crypto.randomUUID()}`, from: chat, text: `/start ${token}` });
     const [m] = await sql<{ id: string }[]>`select id from team_members where telegram_chat_id = ${chat}`;
+    if (!m && (await getManagerChat())?.chatId === chat) return { message: "Your manager is connected (simulated)." };
     if (!m) throw new UserError("This invite link is used or expired. Create a new one.");
     return { id: m.id, message: "Telegram connected (simulated)." };
   });

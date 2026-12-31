@@ -3,11 +3,13 @@ import { PermanentError } from "../jobs";
 import type { OutMessage } from "../types";
 import type { ParsedWebhook } from "./types";
 
-export async function telegramCall(method: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+export const telegramCall = (method: string, body: Record<string, unknown>) =>
+  request(method, { headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+async function request(method: string, init: { headers?: Record<string, string>; body: string | FormData }): Promise<Record<string, unknown>> {
   const res = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/${method}`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
+    ...init,
     signal: AbortSignal.timeout(20_000),
   });
   const data = (await res.json().catch(() => ({}))) as { ok?: boolean; result?: unknown; description?: string };
@@ -28,6 +30,15 @@ export function telegramPayload(chatId: string, out: OutMessage) {
 export async function sendTelegram(chatId: string, out: OutMessage): Promise<string> {
   const result = await telegramCall("sendMessage", telegramPayload(chatId, out));
   return `${chatId}:${result.message_id}`;
+}
+
+/** Telegram's limit for the text under a file is 1,024 characters. */
+export async function sendTelegramPdf(chatId: string, pdf: Buffer, fileName: string, caption: string): Promise<void> {
+  const form = new FormData();
+  form.set("chat_id", chatId);
+  form.set("caption", caption.slice(0, 1024));
+  form.set("document", new Blob([new Uint8Array(pdf)], { type: "application/pdf" }), fileName);
+  await request("sendDocument", { body: form });
 }
 
 export function verifyTelegramSecret(header: string | null): boolean {

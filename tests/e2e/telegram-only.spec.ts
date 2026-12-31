@@ -91,8 +91,6 @@ test("WhatsApp is hidden everywhere and Telegram still works", async ({ page }) 
   await page.getByRole("button", { name: "Create link" }).click();
   const link = (await page.getByTestId("share-link").textContent())!;
   await page.getByLabel("Manager’s name").fill("Sara");
-  await page.getByRole("button", { name: "Save manager" }).click();
-  await expect(page.getByText("Add your manager's Telegram username or email.")).toBeVisible();
   await page.getByLabel("Telegram username").fill("https://t.me/sara_manager");
   await page.getByRole("button", { name: "Save manager" }).click();
   await expect(page.getByText("@sara_manager")).toBeVisible();
@@ -101,7 +99,16 @@ test("WhatsApp is hidden everywhere and Telegram still works", async ({ page }) 
   expect(decodeURIComponent(href)).toContain(link);
   await page.getByText("Link for your manager").scrollIntoViewIfNeeded();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/send-free.png`, fullPage: true });
-  await page.getByRole("button", { name: "I sent the link to my manager" }).click();
+  // Connect the manager once, then send the PDF with one button
+  await page.getByRole("button", { name: "Connect my manager" }).click();
+  await page.goto((await page.getByTestId("connect-link").textContent())!);
+  await page.getByRole("button", { name: "Press Start as this person" }).click();
+  await expect(page).toHaveURL(/\/reports$/);
+  await page.goto("/");
+  await page.getByRole("link", { name: "Send to manager" }).click();
+  await expect(page.getByText("The report arrives as a PDF.")).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/send-chat.png`, fullPage: true });
+  await page.getByRole("button", { name: "Send PDF to Sara" }).click();
   await expect(page).toHaveURL(/\/reports$/);
   await page.goto("/");
   await expect(page.getByText("All team reports received")).toHaveCount(0); // nothing left to do

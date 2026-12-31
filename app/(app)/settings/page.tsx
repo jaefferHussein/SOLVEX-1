@@ -2,30 +2,32 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { enableRetries, testIntegration } from "@/app/actions";
 import { ActionButton } from "@/components/client";
+import { ConnectManager } from "@/components/manager-chat";
 import { ManagerForm } from "@/components/manager-form";
 import { AdminChannelForm } from "@/components/settings-form";
 import { Badge, PageHead } from "@/components/ui";
 import { missingEnv, whatsappOn, type Provider } from "@/lib/channels/config";
 import { sql } from "@/lib/db";
 import { getManager } from "@/lib/deliver";
+import { getManagerChat } from "@/lib/manager";
 import { retriesOn } from "@/lib/setup";
 import { dateTime } from "@/lib/time";
 export const metadata: Metadata = { title: "Settings" };
 
 const PROVIDERS: [Provider, string, string][] = [
   ["whatsapp", "WhatsApp", "Sends questionnaires through the WhatsApp Business Cloud API."], ["telegram", "Telegram", "Sends questionnaires through your Telegram bot."],
-  ["email", "Email", "Optional. Sends approved PDFs to your manager. You can also share a link instead."], ["ai", "AI writing (optional, paid)", "You do not need this. SOLVEX already writes every report from the answers, for free."],
+  ["email", "Email", "Optional. Sends approved PDFs to your manager. You can also share a link instead."], ["ai", "AI writing (optional, paid)", "You do not need this. EXM already writes every report from the answers, for free."],
 ];
 export default async function Page() {
-  const [manager, [channel], integrations, retries] = await Promise.all([
+  const [manager, [channel], integrations, retries, chat] = await Promise.all([
     getManager(), sql<{ channel: "whatsapp" | "telegram" | null }[]>`select value->>'channel' as channel from settings where key = 'admin_channel'`,
     sql<{ provider: Provider; verified_at: Date | null; last_error: string | null }[]>`select * from integrations`,
-    retriesOn(),
+    retriesOn(), getManagerChat(),
   ]);
   return (
     <>
       <PageHead title="Settings" />
-      <section className="panel mb-6 p-5"><h2 className="mb-4">Your manager</h2><ManagerForm initial={{ name: manager?.name ?? "", email: manager?.email ?? "", telegram: manager?.telegram ?? "" }} /></section>
+      <section className="panel mb-6 p-5"><h2 className="mb-4">Your manager</h2><ManagerForm initial={{ name: manager?.name ?? "", email: manager?.email ?? "", telegram: manager?.telegram ?? "" }} /><div className="mt-5 border-t border-line pt-5"><ConnectManager chat={chat} simulated={missingEnv("telegram").length > 0} /></div></section>
       <section className="panel p-5"><AdminChannelForm channel={channel?.channel === "whatsapp" && !whatsappOn() ? null : channel?.channel ?? null} whatsapp={whatsappOn()} /></section>
       <h2 className="mt-10 mb-3">Connections</h2>
       <ul className="panel divide-y divide-line">
@@ -43,7 +45,7 @@ export default async function Page() {
           );
         })}
         <li className="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4">
-          <div className="min-w-60 flex-1"><p className="font-semibold">Automatic retries</p><p className="hint">Every minute, SOLVEX tries failed messages again, even when nobody has it open. Free.</p></div>
+          <div className="min-w-60 flex-1"><p className="font-semibold">Automatic retries</p><p className="hint">Every minute, EXM tries failed messages again, even when nobody has it open. Free.</p></div>
           {retries ? <Badge tone="good">On</Badge> : <><Badge tone="wait">Off</Badge><ActionButton className="btn btn-small" action={enableRetries}>Turn on</ActionButton></>}
         </li>
       </ul>

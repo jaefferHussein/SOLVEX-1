@@ -8,7 +8,7 @@ import { ActionButton, useAction } from "./client";
 export function StartLink({ token }: { token: string }) {
   const router = useRouter();
   const { pending, run } = useAction();
-  return <div className="panel mb-6 p-5"><h2>Telegram invite</h2><p className="mb-3 text-muted">On a real phone this opens your bot in Telegram.</p><button className="btn btn-primary" disabled={pending} onClick={() => run(() => simulateTelegramStart(token), (r) => router.push(`/simulator?member=${r.id}&channel=telegram`))}>Press Start as this person</button></div>;
+  return <div className="panel mb-6 p-5"><h2>Telegram invite</h2><p className="mb-3 text-muted">On a real phone this opens your bot in Telegram.</p><button className="btn btn-primary" disabled={pending} onClick={() => run(() => simulateTelegramStart(token), (r) => router.push(r.id ? `/simulator?member=${r.id}&channel=telegram` : "/reports"))}>Press Start as this person</button></div>;
 }
 
 export function Phone({ memberId, channel, name, messages }: { memberId: string; channel: "whatsapp" | "telegram"; name: string; messages: { id: string; direction: "in" | "out"; body: string; buttons: Button[] | null; status: string }[] }) {

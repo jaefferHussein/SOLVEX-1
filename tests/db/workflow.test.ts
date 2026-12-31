@@ -1,11 +1,12 @@
 import crypto from "node:crypto";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { answerAll, assign, complete, completeInternal, count, lastOut, NEW_IRO, OLD_NEW_IRO, reset, runJobs, send, sql, tap, useVersion, type World } from "./helpers";
-import { approveReport, queueDelivery } from "@/lib/deliver";
+import { approveReport, queueDelivery, queueToChat } from "@/lib/deliver";
 import { excuse, markFinished, remind, remindAll } from "@/lib/assignments";
 import { applyStatus, messageFailed } from "@/lib/messages";
 import { addVersion, getReport } from "@/lib/report";
 import { activeShares, createShare, markShared, openShare, revokeShare } from "@/lib/share";
+import { connectManager, createManagerInvite, disconnectManager, getManagerChat } from "@/lib/manager";
 import { needsUpdate, retriesOn, runUpdate, turnOnRetries } from "@/lib/setup";
 import { loadPdf } from "@/lib/supabase-admin";
 
@@ -426,6 +427,67 @@ describe("links for the manager", () => {
     expect(await openShare(b)).toBeNull();
     expect(await openShare("x".repeat(43))).toBeNull();
     expect(await openShare("' or 1=1")).toBeNull();
+  });
+});
+
+describe("the manager in Telegram", () => {
+  const boss = { id: "", from: "9009", channel: "telegram" as const };
+  const start = async (url: string, from = boss.from) => send({ ...boss, from }, { text: `/start ${new URL(url, "http://x").searchParams.get("start")}` });
+  it("connects once with the newest link only", async () => {
+    const old = await createManagerInvite(), fresh = await createManagerInvite();
+    await start(old);
+    expect(await getManagerChat()).toBeNull();
+    await start(fresh);
+    expect(await getManagerChat()).toMatchObject({ chatId: "9009" });
+    await start(fresh, "666"); // a used link does not hand the reports to somebody else
+    expect((await getManagerChat())!.chatId).toBe("9009");
+    await sql`insert into settings (key, value) values ('manager_invite', ${sql.json({ hash: "x", expires: 1 })})`;
+    expect(await sql.begin((tx) => connectManager(tx, "x", { chatId: "1" }))).toBe(false);
+    await disconnectManager();
+    expect(await getManagerChat()).toBeNull();
+  });
+  it("sends approved reports as one PDF, only when asked, and never an edited one", async () => {
+    await start(await createManagerInvite());
+    await assign(w, [w.temesgen.id, w.meron.id]);
+    await runJobs();
+    await complete(w.temesgen, NEW_IRO("Cherkos IRO", "Cherkos"));
+    await complete(w.meron, NEW_IRO("Ayat IRO", "Ayat"));
+    await runJobs();
+    await confirmAll();
+    const ids = (await sql`select id from reports`).map((r) => r.id as string);
+    const chat = (await getManagerChat())!;
+    const toBoss = (list: string[], again = false) => sql.begin((tx) => queueToChat(tx, list, w.admin, chat, again));
+    await expect(toBoss(ids)).rejects.toThrow(/Only approved/);
+    for (const r of ids) await approveReport(r, w.admin, 1);
+    await runJobs();
+    expect(await count("report_deliveries")).toBe(0); // approving sends nothing
+    const calls: { method: string; form: FormData }[] = [];
+    for (const k of ["TELEGRAM_BOT_TOKEN", "TELEGRAM_BOT_USERNAME", "TELEGRAM_WEBHOOK_SECRET"]) vi.stubEnv(k, "t");
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string | URL | Request, init?: RequestInit) => {
+      if (!String(url).includes("api.telegram.org")) return real(url as string, init);
+      calls.push({ method: String(url).split("/").pop()!, form: init!.body as FormData });
+      return Response.json({ ok: true, result: { message_id: 1 } });
+    });
+    try {
+      await toBoss(ids);
+      await runJobs();
+      expect(calls.map((c) => c.method)).toEqual(["sendDocument"]); // one file for the whole team
+      expect(calls[0]!.form.get("chat_id")).toBe("9009");
+      expect(calls[0]!.form.get("caption")).toMatch(/^Team rollout report, 2 visits\nAyat IRO .*\nCherkos IRO/);
+      const file = calls[0]!.form.get("document") as File;
+      expect(file.name).toMatch(/_Team-report\.pdf$/);
+      expect((await file.text()).slice(0, 5)).toBe("%PDF-");
+      expect(await count("reports", "status = 'sent'")).toBe(2);
+      expect(await count("report_deliveries", "status = 'sent' and channel = 'telegram' and not simulated")).toBe(2);
+      await expect(toBoss(ids)).rejects.toThrow(/already sent/);
+      await toBoss([ids[0]!], true);
+      const r = (await getReport(sql, ids[0]!))!;
+      await sql.begin((tx) => addVersion(tx, ids[0]!, r.content!, "edit", w.admin));
+      await runJobs();
+      expect(calls).toHaveLength(1);
+      expect((await getReport(sql, ids[0]!))!.status).toBe("ready");
+    } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
   });
 });
 

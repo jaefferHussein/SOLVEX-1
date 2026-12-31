@@ -32,7 +32,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const r = rep ? await getReport(sql, rep.id) : undefined;
   const [versions, deliveries] = r ? await Promise.all([
     sql<{ version: number; source: string; created_at: Date }[]>`select version, source, created_at from report_versions where report_id = ${r.id} order by version desc`,
-    sql<{ id: string; recipient_name: string; recipient: string; version: number; status: string; simulated: boolean; error: string | null; created_at: Date }[]>`select * from report_deliveries where report_id = ${r.id} order by created_at desc`,
+    sql<{ id: string; recipient_name: string; recipient: string; channel: string; version: number; status: string; simulated: boolean; error: string | null; created_at: Date }[]>`select * from report_deliveries where report_id = ${r.id} order by created_at desc`,
   ]) : [[], []];
   const answers = effectiveAnswers(s), originals = new Map(s.original.map((a) => [a.question_key, a]));
   const corrected = new Set(s.corrections.map((c) => c.question_key));
@@ -64,7 +64,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           )}
           {deliveries.length > 0 && (
             <div className="mt-6"><h2 className="mb-2">Sent to manager</h2>
-              <ul className="space-y-1">{deliveries.map((d) => <li key={d.id} className="flex flex-wrap items-center gap-2">{d.recipient_name}, {d.recipient}, version {d.version}, {dateTime(d.created_at)}: <b className={d.status === "failed" ? "text-bad" : ""}>{d.status}</b> {d.simulated && <Simulated />} {d.error}</li>)}</ul>
+              <ul className="space-y-1">{deliveries.map((d) => <li key={d.id} className="flex flex-wrap items-center gap-2">{d.recipient_name}, {d.channel === "telegram" ? "Telegram" : d.recipient}, version {d.version}, {dateTime(d.created_at)}: <b className={d.status === "failed" ? "text-bad" : ""}>{d.status}</b> {d.simulated && <Simulated />} {d.error}</li>)}</ul>
             </div>
           )}
         </section>

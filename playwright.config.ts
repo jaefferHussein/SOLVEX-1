@@ -7,7 +7,7 @@ export default defineConfig({
   use: { baseURL: `http://localhost:${PORT}`, viewport: { width: 1280, height: 900 } },
   // Email goes to Supabase's local test mailbox, through the real SMTP code.
   webServer: [
-    { command: `npx next start -p ${PORT}`, port: PORT, reuseExistingServer: false, env: { WHATSAPP_ENABLED: "true", SMTP_URL: "smtp://127.0.0.1:54325", EMAIL_FROM: "SOLVEX <afors@example.com>", APP_URL: `http://localhost:${PORT}` } },
-    { command: `npx next start -p ${TELEGRAM_ONLY}`, port: TELEGRAM_ONLY, reuseExistingServer: false, env: { WHATSAPP_ENABLED: "", SMTP_URL: "", EMAIL_FROM: "SOLVEX <afors@example.com>", APP_URL: `http://localhost:${TELEGRAM_ONLY}` } },
+    { command: `npx next start -p ${PORT}`, port: PORT, reuseExistingServer: false, env: { WHATSAPP_ENABLED: "true", SMTP_URL: "smtp://127.0.0.1:54325", EMAIL_FROM: "EXM <afors@example.com>", APP_URL: `http://localhost:${PORT}` } },
+    { command: `npx next start -p ${TELEGRAM_ONLY}`, port: TELEGRAM_ONLY, reuseExistingServer: false, env: { WHATSAPP_ENABLED: "", SMTP_URL: "", EMAIL_FROM: "EXM <afors@example.com>", APP_URL: `http://localhost:${TELEGRAM_ONLY}` } },
   ],
 });

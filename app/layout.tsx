@@ -8,7 +8,7 @@ import "@fontsource/unbounded/latin-700.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "SOLVEX rollout reports", template: "%s | SOLVEX" },
+  title: { default: "EXM rollout reports", template: "%s | EXM" },
   robots: { index: false },
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {

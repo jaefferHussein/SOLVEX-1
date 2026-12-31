@@ -16,7 +16,7 @@ export function ManagerForm({ initial, onDone }: { initial: ManagerValues; onDon
         <label><span className="label">Telegram username</span><input className="field" placeholder="@username" autoCapitalize="none" value={v.telegram} onChange={(e) => setV({ ...v, telegram: e.target.value })} /></label>
         <label><span className="label">Manager’s email</span><input className="field" type="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} /></label>
       </div>
-      <div className="flex flex-wrap items-center gap-3"><button className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save manager"}</button><span className="hint">Telegram or email, one is enough.</span></div>
+      <div className="flex flex-wrap items-center gap-3"><button className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save manager"}</button><span className="hint">Only the name is needed.</span></div>
     </form>
   );
 }

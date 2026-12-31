@@ -10,7 +10,7 @@ export function AdminChannelForm({ channel, whatsapp }: { channel: "whatsapp" | 
   return (
     <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); run(() => saveAdminChannel(v)); }}>
       <label className="min-w-64"><span className="label">When all reports are received, tell me</span>
-        <select className="field" value={v ?? ""} onChange={(e) => setV((e.target.value || null) as typeof v)}><option value="">Only in SOLVEX</option><option value="telegram">On my Telegram</option>{whatsapp && <option value="whatsapp">On my WhatsApp</option>}</select></label>
+        <select className="field" value={v ?? ""} onChange={(e) => setV((e.target.value || null) as typeof v)}><option value="">Only in EXM</option><option value="telegram">On my Telegram</option>{whatsapp && <option value="whatsapp">On my WhatsApp</option>}</select></label>
       <button className="btn" disabled={pending || v === channel}>Save</button>
     </form>
   );

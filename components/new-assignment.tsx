@@ -47,7 +47,7 @@ export function NewAssignmentForm({ visitType, members, iros, day, simulated, wh
           {picked.map((m) => (
             <li key={m.id} className="flex flex-wrap justify-between gap-x-6 gap-y-1 px-5 py-3.5">
               <span className="font-semibold">{m.full_name}</span>
-              <span className="flex flex-wrap items-center gap-2">{m.is_self ? "Internal report: answer inside SOLVEX" : chosen[m.id]!.map((c) => <span key={c} className="flex items-center gap-1.5">{NAMES[c]}{simulated[c] && <Simulated />}</span>)}</span>
+              <span className="flex flex-wrap items-center gap-2">{m.is_self ? "Internal report: answer inside EXM" : chosen[m.id]!.map((c) => <span key={c} className="flex items-center gap-1.5">{NAMES[c]}{simulated[c] && <Simulated />}</span>)}</span>
             </li>
           ))}
         </ul>
@@ -93,7 +93,7 @@ export function NewAssignmentForm({ visitType, members, iros, day, simulated, wh
               </label>
               {on && (
                 <div className="px-5 pb-4 pl-13">
-                  {m.is_self ? <p>Internal report: answer inside SOLVEX.</p> : (
+                  {m.is_self ? <p>Internal report: answer inside EXM.</p> : (
                     <fieldset>
                       <legend className="hint mb-1">Send through</legend>
                       <div className="flex flex-wrap gap-x-6">

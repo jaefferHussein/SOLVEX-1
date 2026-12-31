@@ -1,8 +1,8 @@
-# SOLVEX
+# EXM
 
 **Daily Rollout Reports for DHL IROs**
 
-You choose who went out. SOLVEX sends each person a questionnaire in Telegram, works out which IRO they visited, writes one report per person per location, and sends the PDFs to your manager after you approve them.
+You choose who went out. EXM sends each person a questionnaire in Telegram, works out which IRO they visited, writes one report per person per location, and sends the PDFs to your manager after you approve them.
 
 ## Try it on a computer
 
@@ -34,7 +34,7 @@ Without other keys, Telegram and email are **SIMULATED**. Use the **Simulator** 
 
 ### WhatsApp (off by default)
 
-SOLVEX uses Telegram only. To show WhatsApp in the app, set `WHATSAPP_ENABLED=true` and deploy again.
+EXM uses Telegram only. To show WhatsApp in the app, set `WHATSAPP_ENABLED=true` and deploy again.
 
 Start early: Meta has to check your business and approve the templates.
 
@@ -48,7 +48,7 @@ Start early: Meta has to check your business and approve the templates.
    | `afors_start` | Hello {{1}}. Please report your {{2}} visit for {{3}}. It takes about 5 minutes. Press Start when you are ready. | Start |
    | `afors_continue` | Hello {{1}}. Your visit report is not finished yet. Press Continue to go on where you stopped. | Continue |
    | `afors_clarify` | Hello {{1}}. There is a question about your report: {{2}} Press Answer, then type your reply. | Answer |
-   | `afors_notice` | SOLVEX update: {{1}} Open SOLVEX for details. | none |
+   | `afors_notice` | EXM update: {{1}} Open EXM for details. | none |
 
 5. In **Settings**, press **Send a test**. It becomes Verified when Meta reports the delivery.
 

@@ -1,6 +1,8 @@
 import nodemailer from "nodemailer";
 import { sql, type Tx } from "./db";
 import { isLive } from "./channels/config";
+import { sendTelegram, sendTelegramPdf } from "./channels/telegram";
+import type { ManagerChat } from "./manager";
 import { enqueue } from "./jobs";
 import { audit, notify } from "./notify";
 import { renderReportPdf } from "./pdf";
@@ -35,18 +37,55 @@ export async function getManager(): Promise<Manager | null> {
   return m?.value?.name ? m.value : null;
 }
 
-export async function queueDelivery(tx: Tx, reportId: string, adminId: string, manager: Manager, allowRepeat: boolean) {
+type Receiver = { name: string; address: string; channel: "email" | "telegram" };
+async function addDelivery(tx: Tx, reportId: string, adminId: string, to: Receiver, allowRepeat: boolean): Promise<string> {
   const [r] = await tx<{ status: string; approved_version: number | null; pdf_path: string | null; content: ReportContent }[]>`
     select r.status, r.approved_version, r.pdf_path, v.content from reports r left join report_versions v on v.report_id = r.id and v.version = r.approved_version
     where r.id = ${reportId} for no key update of r`;
   if (!r || !["approved", "sent", "sending_failed"].includes(r.status) || !r.approved_version || !r.pdf_path) throw new UserError("Only approved reports can be sent.");
-  const [before] = await tx`select 1 from report_deliveries where report_id = ${reportId} and version = ${r.approved_version} and recipient = ${manager.email} and status in ('queued', 'sent')`;
-  if (before && !allowRepeat) throw new UserError(`${r.content.preparedBy}'s report was already sent to ${manager.name}. Tick “Send again” if you want to repeat it.`);
+  const [before] = await tx`select 1 from report_deliveries where report_id = ${reportId} and version = ${r.approved_version} and recipient = ${to.address} and status in ('queued', 'sent')`;
+  if (before && !allowRepeat) throw new UserError(`${r.content.preparedBy}'s report was already sent to ${to.name}. Tick “Send again” if you want to repeat it.`);
   const [d] = await tx<{ id: string }[]>`
-    insert into report_deliveries (report_id, version, recipient_name, recipient, pdf_path, file_name, simulated, created_by)
-    values (${reportId}, ${r.approved_version}, ${manager.name}, ${manager.email}, ${r.pdf_path}, ${fileName(r.content)}, ${!isLive("email")}, ${adminId}) returning id`;
-  await enqueue(tx, "send_report", { deliveryId: d!.id }, { lane: `delivery:${d!.id}` });
-  await audit(tx, adminId, "send", "report", reportId, { version: r.approved_version, to: manager.email });
+    insert into report_deliveries (report_id, version, channel, recipient_name, recipient, pdf_path, file_name, simulated, created_by)
+    values (${reportId}, ${r.approved_version}, ${to.channel}, ${to.name}, ${to.address}, ${r.pdf_path}, ${fileName(r.content)}, ${!isLive(to.channel)}, ${adminId}) returning id`;
+  await audit(tx, adminId, "send", "report", reportId, { version: r.approved_version, by: to.channel });
+  return d!.id;
+}
+
+export async function queueDelivery(tx: Tx, reportId: string, adminId: string, manager: Manager, allowRepeat: boolean) {
+  const id = await addDelivery(tx, reportId, adminId, { name: manager.name, address: manager.email, channel: "email" }, allowRepeat);
+  await enqueue(tx, "send_report", { deliveryId: id }, { lane: `delivery:${id}` });
+}
+
+/** All chosen reports go to the manager's Telegram together, as one PDF from the whole team. */
+export async function queueToChat(tx: Tx, reportIds: string[], adminId: string, chat: ManagerChat, allowRepeat: boolean) {
+  const ids: string[] = [];
+  for (const r of [...new Set(reportIds)].sort()) ids.push(await addDelivery(tx, r, adminId, { name: chat.name, address: chat.chatId, channel: "telegram" }, allowRepeat));
+  await enqueue(tx, "send_to_chat", { deliveryIds: ids.join(",") }, { lane: "manager" });
+}
+
+const CHANGED = "The report was changed after you pressed send, so it was not sent. Please approve it again.";
+export async function deliverToChat({ deliveryIds }: Record<string, string>) {
+  const rows = await sql<{ id: string; report_id: string; version: number; recipient: string; pdf_path: string; file_name: string; approved_version: number | null; content: ReportContent }[]>`
+    select d.*, r.approved_version, v.content from report_deliveries d join reports r on r.id = d.report_id join report_versions v on v.report_id = d.report_id and v.version = d.version
+    where d.id = any(${deliveryIds!.split(",")}::uuid[]) and d.status = 'queued' order by v.content->>'date', v.content->>'iroName'`;
+  for (const d of rows) if (d.approved_version !== d.version) await deliveryFailed(d.id, CHANGED);
+  const ready = rows.filter((d) => d.approved_version === d.version);
+  if (!ready.length) return;
+  const live = isLive("telegram"), first = ready[0]!;
+  if (live) {
+    const line = (c: ReportContent) => `${c.iroName} (${c.visitType}), ${longDate(c.date)}`;
+    if (ready.length === 1) await sendTelegramPdf(first.recipient, await loadPdf(first.pdf_path), first.file_name, `Rollout report\n${line(first.content)}`);
+    else await sendTelegramPdf(first.recipient, await renderReportPdf(ready.map((d) => d.content), { draft: false }), `${first.content.date}_Team-report.pdf`, `Team rollout report, ${ready.length} visits\n${ready.map((d) => line(d.content)).join("\n")}`);
+  }
+  await sql.begin(async (tx) => { for (const d of ready) await delivered(tx, d, live); });
+}
+async function delivered(tx: Tx, d: { id: string; report_id: string; version: number }, live: boolean) {
+  await tx`update report_deliveries set status = 'sent', simulated = ${!live}, sent_at = now(), error = null where id = ${d.id}`;
+  await tx`update reports set status = 'sent', sent_at = now(), error = null where id = ${d.report_id} and approved_version = ${d.version}`;
+}
+export async function greetManager({ chatId }: Record<string, string>) {
+  if (isLive("telegram")) await sendTelegram(chatId!, { text: "Hello! You are connected to EXM. You will receive the team's rollout reports here as a PDF." });
 }
 
 const transport = () => nodemailer.createTransport(process.env.SMTP_URL, { connectionTimeout: 15_000, socketTimeout: 30_000 } as object);
@@ -56,7 +95,7 @@ export async function deliverReport({ deliveryId }: Record<string, string>) {
     select d.*, r.approved_version, v.content from report_deliveries d join reports r on r.id = d.report_id
     join report_versions v on v.report_id = d.report_id and v.version = d.version where d.id = ${deliveryId!}`;
   if (!d || d.status === "sent") return;
-  if (d.approved_version !== d.version) return deliveryFailed(d.id, "The report was changed after you pressed send, so it was not sent. Please approve it again.");
+  if (d.approved_version !== d.version) return deliveryFailed(d.id, CHANGED);
   const live = isLive("email");
   const pdf = await loadPdf(d.pdf_path);
   if (live) {
@@ -65,15 +104,12 @@ export async function deliverReport({ deliveryId }: Record<string, string>) {
       from: process.env.EMAIL_FROM,
       to: { name: d.recipient_name, address: d.recipient },
       subject: `Afropay ${c.visitType} report: ${c.iroName}, ${longDate(c.date)}`,
-      text: `Dear ${d.recipient_name},\n\nPlease find attached the Afropay rollout report for ${c.iroName}, ${longDate(c.date)}.\n\nSOLVEX`,
+      text: `Dear ${d.recipient_name},\n\nPlease find attached the Afropay rollout report for ${c.iroName}, ${longDate(c.date)}.\n\nEXM`,
       attachments: [{ filename: d.file_name, content: pdf, contentType: "application/pdf" }],
       messageId: `<${d.id}@afors>`,
     });
   }
-  await sql.begin(async (tx) => {
-    await tx`update report_deliveries set status = 'sent', simulated = ${!live}, sent_at = now(), error = null where id = ${d.id}`;
-    await tx`update reports set status = 'sent', sent_at = now(), error = null where id = ${d.report_id} and approved_version = ${d.version}`;
-  });
+  await sql.begin((tx) => delivered(tx, d, live));
 }
 
 export async function deliveryFailed(deliveryId: string, error: string) {
@@ -86,5 +122,5 @@ export async function deliveryFailed(deliveryId: string, error: string) {
 }
 
 export async function testEmail(to: string) {
-  await transport().sendMail({ from: process.env.EMAIL_FROM, to, subject: "SOLVEX test message", text: "This is a test from SOLVEX. Email sending works." });
+  await transport().sendMail({ from: process.env.EMAIL_FROM, to, subject: "EXM test message", text: "This is a test from EXM. Email sending works." });
 }

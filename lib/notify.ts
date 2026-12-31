@@ -3,7 +3,7 @@ import type { Db } from "./db";
 export const NOTIFICATION_LABEL = {
   submission: "New submission",
   all_complete: "All reports received",
-  ready_for_ai: "Ready for AI generation",
+  ready_for_ai: "Ready to be written",
   report_ready: "Report ready for review",
   missing_info: "Missing information",
   contradiction: "Contradictory responses",
@@ -14,6 +14,7 @@ export const NOTIFICATION_LABEL = {
   clarification: "Clarification received",
   awaiting_approval: "Awaiting approval",
   report_failed: "Report problem",
+  manager_connected: "Manager connected",
 } as const;
 export type NotificationKind = keyof typeof NOTIFICATION_LABEL;
 
