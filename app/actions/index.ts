@@ -238,7 +238,7 @@ export async function saveIro(iroId: string, input: unknown): Promise<ActionResu
       const [old] = await tx<{ name: string }[]>`select name from iros where id = ${parse(id, iroId)} and merged_into is null for no key update`;
       if (!old) throw new UserError("That IRO no longer exists.");
       await addAlias(tx, iroId, old.name);
-      await tx`update iros set name = ${n.name}, location = ${n.location}, branch_type = ${n.branch_type}, owner_name = ${n.owner_name || null}, is_confirmed = true where id = ${iroId}`;
+      await tx`update iros set name = ${n.name}, location = ${n.location}, branch_type = ${n.branch_type}, owner_name = ${n.owner_name === undefined ? tx`owner_name` : n.owner_name || null}, is_confirmed = true where id = ${iroId}`;
       await settleIro(tx, iroId, admin.id);
       await audit(tx, admin.id, "update", "iro", iroId, { from: old.name, to: n.name });
     });

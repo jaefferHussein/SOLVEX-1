@@ -1,0 +1,48 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { testIntegration } from "@/app/actions";
+import { ActionButton } from "@/components/client";
+import { SettingsForm } from "@/components/settings-form";
+import { Badge, PageHead } from "@/components/ui";
+import { missingEnv, type Provider } from "@/lib/channels/config";
+import { sql } from "@/lib/db";
+import { getManager } from "@/lib/deliver";
+import { dateTime } from "@/lib/time";
+export const metadata: Metadata = { title: "Settings" };
+
+const PROVIDERS: [Provider, string, string][] = [
+  ["whatsapp", "WhatsApp", "Sends questionnaires through the WhatsApp Business Cloud API."], ["telegram", "Telegram", "Sends questionnaires through your Telegram bot."],
+  ["email", "Email", "Sends approved PDFs to your manager."], ["ai", "AI reports", "Writes the reports from the answers."],
+];
+export default async function Page() {
+  const [manager, [channel], integrations] = await Promise.all([
+    getManager(), sql<{ channel: "whatsapp" | "telegram" | null }[]>`select value->>'channel' as channel from settings where key = 'admin_channel'`,
+    sql<{ provider: Provider; verified_at: Date | null; last_error: string | null }[]>`select * from integrations`,
+  ]);
+  return (
+    <>
+      <PageHead title="Settings" />
+      <SettingsForm name={manager?.name ?? ""} email={manager?.email ?? ""} channel={channel?.channel ?? null} />
+      <h2 className="mt-10 mb-3">Connections</h2>
+      <ul className="panel divide-y divide-line">
+        {PROVIDERS.map(([p, name, about]) => {
+          const missing = missingEnv(p), i = integrations.find((x) => x.provider === p), partly = missing.length > 0 && missing.length < { whatsapp: 4, telegram: 3, email: 2, ai: 1 }[p];
+          return (
+            <li key={p} className="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4">
+              <div className="min-w-60 flex-1"><p className="font-semibold">{name}</p><p className="hint">{about}</p>
+                {missing.length > 0 && <p className="hint">Missing on the server: <span className="break-all">{missing.join(", ")}</span></p>}
+                {!missing.length && i?.last_error && <p className="text-sm text-bad">Last test failed: {i.last_error}</p>}</div>
+              {missing.length ? <span className="flex gap-2">{partly && <Badge tone="bad">Not fully configured</Badge>}<Badge tone="wait">SIMULATED</Badge></span>
+                : i?.verified_at ? <Badge tone="good">Verified {dateTime(i.verified_at)}</Badge> : <Badge tone="wait">Configured but not tested</Badge>}
+              {!missing.length && <ActionButton className="btn btn-small" action={testIntegration.bind(null, p)}>Send a test</ActionButton>}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="hint mt-2">A connection is only Verified after a real test succeeds. A SIMULATED connection sends nothing to real people.</p>
+      <h2 className="mt-10 mb-2">Questionnaires</h2>
+      <p className="mb-3 text-muted">Change how questions are worded. Finished reports keep the wording that was used.</p>
+      <Link className="btn" href="/settings/questions">Edit questions</Link>
+    </>
+  );
+}

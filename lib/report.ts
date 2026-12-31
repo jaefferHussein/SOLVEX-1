@@ -81,7 +81,7 @@ export function buildFacts(s: SubmissionData) {
     training: [["People trained", get("people_trained")], ["Topics", get("training_topics")], ["Result", get("training_result")]],
     owner_feedback: [["Feedback from the owner or responsible person", get("owner_feedback")]],
     problems: [["Problems found", problems && isNone(problems) ? "No problems were reported." : problems], ["Earlier problems", earlier]],
-    follow_up: [["Follow-up needed", followUpNeeded === undefined || followUpNeeded === null ? null : followUpNeeded ? "Yes" : "No"], ["Details", get("follow_up_detail")]],
+    follow_up: [["Decision", followUpNeeded === undefined || followUpNeeded === null ? null : followUpNeeded ? "A follow-up visit is needed." : "No follow-up is needed."], ["Details", get("follow_up_detail")]],
   };
   return {
     header: { date: s.date, visitType: VISIT_LABEL[s.visit_type], iroName, location, branchType, preparedBy: s.full_name },

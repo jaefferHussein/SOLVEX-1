@@ -68,7 +68,10 @@ async function callClaude(input: NarrativeInput): Promise<Narrative> {
 
 /** Used until an AI key exists. It rearranges the answers and never claims to be AI writing. */
 function simulate(i: NarrativeInput): Narrative {
-  const lines = (facts: Fact[]) => facts.filter(([, v]) => v).map(([l, v]) => (facts.length === 1 ? v : `${l}: ${v}`)).join("\n");
+  const lines = (facts: Fact[]) => {
+    const given = facts.filter(([, v]) => v);
+    return given.map(([l, v]) => (given.length === 1 ? v : `${l}: ${v}`)).join("\n");
+  };
   const s = i.source;
   const first = (f: Fact[]) => f[0]![1];
   return {

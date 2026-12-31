@@ -1,0 +1,22 @@
+import { Live, ToastProvider } from "@/components/client";
+import { Nav } from "@/components/nav";
+import { requireAdmin } from "@/lib/auth";
+import { simulatorEnabled } from "@/lib/channels/config";
+import { sql } from "@/lib/db";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const admin = await requireAdmin();
+  const [n] = await sql<{ unread: number }[]>`select count(*)::int as unread from notifications where read_at is null`;
+  return (
+    <ToastProvider>
+      <div className="lg:flex">
+        <Nav unread={n!.unread} name={admin.full_name || admin.email} simulator={simulatorEnabled()} />
+        <main className="mx-auto min-w-0 flex-1 px-4 py-6 sm:px-8 lg:max-w-6xl lg:py-8">{children}</main>
+      </div>
+      <Live url={process.env.NEXT_PUBLIC_SUPABASE_URL!} apiKey={process.env.NEXT_PUBLIC_SUPABASE_KEY!} />
+    </ToastProvider>
+  );
+}
