@@ -201,6 +201,11 @@ test("a full day with three people, from assignment to the manager's mailbox", a
   const pdf = await stranger.request.get(pdfUrl);
   expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
   if (SHOTS) fs.writeFileSync(`${SHOTS}/report.pdf`, await pdf.body());
+  // An old stored file must not come back: the approved text is always shown in the current design
+  await sql`update reports set pdf_path = 'missing/old.pdf'`;
+  await sql`update report_share_items set pdf_path = 'missing/old.pdf'`;
+  expect((await stranger.request.get(pdfUrl)).status()).toBe(200);
+  expect((await page.request.get(`/api/reports/${pdfUrl.split("/").pop()}/pdf`)).headers()["content-type"]).toBe("application/pdf");
   await boss.goto("/reports");
   await expect(boss).toHaveURL(/login/); // the link opens nothing else
   page.once("dialog", (d) => d.accept());

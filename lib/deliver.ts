@@ -7,11 +7,14 @@ import { enqueue } from "./jobs";
 import { audit, notify } from "./notify";
 import { renderReportPdf } from "./pdf";
 import { assertApprovable, fileName, getReport, notifyAwaiting, type ReportContent } from "./report";
-import { loadPdf, storePdf } from "./supabase-admin";
+import { storePdf } from "./supabase-admin";
 import { longDate } from "./time";
 import { UserError } from "./types";
 
-/** Freezes the current version: renders its final PDF, stores it, and records who approved it. */
+/**
+ * Freezes the current version and records who approved it. The PDF is stored as a record of that day;
+ * what people open or receive is made from the same frozen text, so it always has the current logo.
+ */
 export async function approveReport(reportId: string, adminId: string, expectedVersion: number) {
   const r = await getReport(sql, reportId);
   assertApprovable(r);
@@ -75,7 +78,7 @@ export async function deliverToChat({ deliveryIds }: Record<string, string>) {
   const live = isLive("telegram"), first = ready[0]!;
   if (live) {
     const line = (c: ReportContent) => `${c.iroName} (${c.visitType}), ${longDate(c.date)}`;
-    if (ready.length === 1) await sendTelegramPdf(first.recipient, await loadPdf(first.pdf_path), first.file_name, `Rollout report\n${line(first.content)}`);
+    if (ready.length === 1) await sendTelegramPdf(first.recipient, await renderReportPdf(first.content, { draft: false }), first.file_name, `Rollout report\n${line(first.content)}`);
     else await sendTelegramPdf(first.recipient, await renderReportPdf(ready.map((d) => d.content), { draft: false }), `${first.content.date}_Team-report.pdf`, `Team rollout report, ${ready.length} visits\n${ready.map((d) => line(d.content)).join("\n")}`);
   }
   await sql.begin(async (tx) => { for (const d of ready) await delivered(tx, d, live); });
@@ -97,7 +100,7 @@ export async function deliverReport({ deliveryId }: Record<string, string>) {
   if (!d || d.status === "sent") return;
   if (d.approved_version !== d.version) return deliveryFailed(d.id, CHANGED);
   const live = isLive("email");
-  const pdf = await loadPdf(d.pdf_path);
+  const pdf = await renderReportPdf(d.content, { draft: false });
   if (live) {
     const c = d.content;
     await transport().sendMail({
