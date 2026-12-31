@@ -85,6 +85,8 @@ export function buildFacts(s: SubmissionData) {
   const inUse = answers.get("afropay_in_use")?.value;
   const usage = [
     asked("afropay_in_use") && `Processing transactions with Afropay: ${inUse === true ? "Yes" : inUse === false ? "No" : NOT_PROVIDED}`,
+    asked("afropay_in_use") && inUse === true && asked("transactions_count") && `Transactions completed: ${or(count)}`,
+    asked("afropay_in_use") && inUse === true && asked("transactions_total") && `Total value: ${total ? `${total} birr` : NOT_PROVIDED}`,
     asked("peak_hours") && `Peak hours: ${or(get("peak_hours"))}`,
     asked("afropay_usage") && `How effectively they use Afropay: ${or(get("afropay_usage"))}`,
   ].filter(Boolean).join("\n");

@@ -69,7 +69,7 @@ export function MembersView({ rows, telegramSimulated, whatsapp }: { rows: Membe
           ))}
         </ul>
       )}
-      <dialog ref={dialog} aria-labelledby={id} className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-line p-6 text-ink backdrop:bg-ink/40">
+      <dialog ref={dialog} aria-labelledby={id} className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-line p-6 text-ink backdrop:bg-black/70">
         <form noValidate onSubmit={(e) => { e.preventDefault(); setError(null); run(() => saveMember(form), () => dialog.current?.close(), setError); }}>
           <h2 id={id} className="mb-4">{form.id ? "Edit member" : "Add new member"}</h2>
           <div className="space-y-4">

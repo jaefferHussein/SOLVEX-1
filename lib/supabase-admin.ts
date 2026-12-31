@@ -13,3 +13,8 @@ export async function loadPdf(path: string): Promise<Buffer> {
   if (error) throw new Error(`The PDF could not be opened: ${error.message}`);
   return Buffer.from(await data.arrayBuffer());
 }
+export async function removePdfs(paths: string[]) {
+  if (!paths.length) return;
+  const { error } = await supabaseAdmin().storage.from("reports").remove(paths);
+  if (error) throw new Error(error.message);
+}

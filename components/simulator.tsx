@@ -24,7 +24,7 @@ export function Phone({ memberId, channel, name, messages }: { memberId: string;
         {!messages.length && <p className="text-center text-muted">No messages yet.</p>}
         {messages.map((m) => (
           <div key={m.id} className={`flex flex-col ${m.direction === "in" ? "items-end" : "items-start"}`}>
-            <p className={`max-w-[85%] rounded-xl px-3.5 py-2 break-words whitespace-pre-line ${m.direction === "in" ? "bg-brand text-white" : "bg-surface"}`}>{m.body}</p>
+            <p className={`max-w-[85%] rounded-xl px-3.5 py-2 break-words whitespace-pre-line ${m.direction === "in" ? "bg-brand text-on-brand" : "bg-surface"}`}>{m.body}</p>
             {m.buttons && <div className="mt-1.5 flex flex-wrap gap-1.5">{m.buttons.map((b) => <ActionButton key={b.id} className={`btn btn-small ${m.id === lastOut ? "border-brand text-brand" : "text-muted"}`} action={simulateInbound.bind(null, memberId, channel, { action: b.id, text: b.label })}>{b.label}</ActionButton>)}</div>}
           </div>
         ))}

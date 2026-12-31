@@ -7,6 +7,8 @@ import { applyStatus, messageFailed } from "@/lib/messages";
 import { addVersion, getReport } from "@/lib/report";
 import { activeShares, createShare, markShared, openShare, revokeShare } from "@/lib/share";
 import { connectManager, createManagerInvite, disconnectManager, getManagerChat } from "@/lib/manager";
+import { requestReport } from "@/lib/completion";
+import { deleteReports } from "@/lib/remove";
 import { needsUpdate, retriesOn, runUpdate, turnOnRetries } from "@/lib/setup";
 import { loadPdf } from "@/lib/supabase-admin";
 
@@ -332,14 +334,14 @@ describe("new IRO questions", () => {
       const b = buttons.find((x) => x.label.toLowerCase() === a[s!.current_key]!.toLowerCase());
       await send(w.meron, b ? { action: b.id, text: b.label } : { text: a[s!.current_key] });
     }
-    expect(seen).toEqual(["iro_name", "owner_name", "iro_location", "points_and_clerks", "activities", "training_result", "afropay_in_use", "peak_hours", "problems", "support_rating", "follow_up_needed", "rating"]);
+    expect(seen).toEqual(["iro_name", "owner_name", "iro_location", "points_and_clerks", "activities", "training_result", "afropay_in_use", "transactions_count", "transactions_total", "peak_hours", "problems", "support_rating", "follow_up_needed", "rating"]);
     await tap(w.meron, "Submit");
     await tap(w.meron, "No");
     await runJobs();
     const [v] = await sql`select content from report_versions`;
     expect(v!.content.sections).toMatchObject({
       outlet: "Owner: Ato Bekele\nService points: 2\nClerks: 4", activities: "We set up the system and trained the clerks.", training: "They can use it alone.",
-      transactions: "Processing transactions with Afropay: Yes\nPeak hours: Morning", owner_feedback: "The owner and the clerks were very cooperative.", problems: "We encountered no problems or challenges.", follow_up: "No follow-up visit is required.", rating: "4 out of 5",
+      transactions: "Processing transactions with Afropay: Yes\nTransactions completed: 12\nTotal value: 8,500 birr\nPeak hours: Morning", owner_feedback: "The owner and the clerks were very cooperative.", problems: "We encountered no problems or challenges.", follow_up: "No follow-up visit is required.", rating: "4 out of 5",
     });
   });
   it("asks again when somebody answers in Amharic", async () => {
@@ -361,6 +363,20 @@ describe("new IRO questions", () => {
     const [v] = await sql`select content from report_versions`;
     expect(v!.content.sections.training).toBe("There was no training on this visit.");
     expect(v!.content.sections.transactions).toMatch(/Peak hours: Morning and evening/);
+  });
+});
+
+describe("transactions", () => {
+  it("are asked only when Afropay is in use, and appear in the summary", async () => {
+    await assign(w, [w.temesgen.id, w.meron.id]);
+    await runJobs();
+    await complete(w.temesgen, NEW_IRO("Ayat IRO", "Ayat"));
+    await complete(w.meron, NEW_IRO("Bole IRO", "Bole", { afropay_in_use: "no" }));
+    await runJobs();
+    expect(await count("answers", "question_key in ('transactions_count', 'transactions_total')")).toBe(2);
+    const s = (await sql`select content->'sections' as s from report_versions order by content->>'iroName'`).map((r) => r.s);
+    expect(s[0].summary).toContain("Transactions completed: 12, with a total value of 8,500 birr.");
+    expect(s[1].transactions).toBe("Processing transactions with Afropay: No\nPeak hours: Morning");
   });
 });
 
@@ -491,6 +507,54 @@ describe("the manager in Telegram", () => {
   });
 });
 
+describe("deleting reports", () => {
+  it("removes the report, answers, PDF and links, and leaves the rest alone", async () => {
+    const a = await assign(w, [w.temesgen.id, w.meron.id]);
+    await runJobs();
+    await complete(w.temesgen, NEW_IRO("Cherkos IRO", "Cherkos"));
+    await complete(w.meron, NEW_IRO("Ayat IRO", "Ayat"));
+    await runJobs();
+    const of = async (p: { id: string }) => (await sql`select r.id from reports r join submissions s on s.id = r.submission_id join assignment_members am on am.id = s.assignment_member_id where am.member_id = ${p.id}`)[0]!.id as string;
+    const [first, second] = [await of(w.temesgen), await of(w.meron)];
+    await sql`update submissions set match_status = 'confirmed' where iro_id = (select id from iros where name = 'Cherkos IRO')`;
+    await approveReport(first, w.admin, 1);
+    const path = (await getReport(sql, first))!.pdf_path!;
+    const token = (await createShare([first], w.admin)).split("/").pop()!;
+    await expect(deleteReports([second, crypto.randomUUID()], w.admin)).rejects.toThrow(/no longer exists/);
+    expect(await count("reports")).toBe(2); // all or nothing
+    expect(await deleteReports([first], w.admin)).toBe(1);
+    expect((await sql`select id from reports`).map((r) => r.id)).toEqual([second]);
+    expect(await count("answers", `submission_id not in (select id from submissions)`)).toBe(0);
+    expect(await openShare(token)).toBeNull();
+    await expect(loadPdf(path)).rejects.toThrow();
+    expect((await sql`select name from iros`).map((i) => i.name)).toEqual(["Ayat IRO"]);
+    expect(await count("notifications", `href = '/reports/${first}'`)).toBe(0);
+    expect(await count("audit_log", "action = 'delete' and entity = 'report'")).toBe(1);
+    expect(await count("assignments", `id = '${a}'`)).toBe(1);
+    await deleteReports([second], w.admin);
+    expect(await count("assignments")).toBe(0); // nothing is left of it
+    expect(await count("team_members")).toBe(3);
+  });
+  it("lets a person who is still working continue after one of two reports is deleted", async () => {
+    await assign(w, [w.meron.id]);
+    await runJobs();
+    await answerAll(w.meron, NEW_IRO("Ayat IRO", "Ayat"));
+    await tap(w.meron, "Submit");
+    await sql.begin(async (tx) => { for (const s of await tx`select id from submissions`) await requestReport(tx, s.id); });
+    await runJobs();
+    await tap(w.meron, "Yes");
+    await answerAll(w.meron, NEW_IRO("Bole IRO", "Bole"));
+    await deleteReports([(await sql`select id from reports`)[0]!.id], w.admin);
+    await tap(w.meron, "Submit");
+    await tap(w.meron, "Yes"); // a third place gets a free number
+    await answerAll(w.meron, NEW_IRO("Gerji IRO", "Gerji"));
+    await tap(w.meron, "Submit");
+    await tap(w.meron, "No");
+    await runJobs();
+    expect(await count("reports", "status = 'ready'")).toBe(2);
+  });
+});
+
 describe("one-press setup", () => {
   it("updates an older database, keeps the old questions, and can run twice", async () => {
     expect(await needsUpdate()).toBe(false);
@@ -500,9 +564,9 @@ describe("one-press setup", () => {
     expect(await needsUpdate()).toBe(true);
     await runUpdate(w.admin);
     await runUpdate(w.admin);
-    expect((await sql`select q.position, q.key from questions q join questionnaire_templates t on t.id = q.template_id where t.is_active and t.visit_type = 'new_iro' order by 1`).map((q) => q.position)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect((await sql`select q.position, q.key from questions q join questionnaire_templates t on t.id = q.template_id where t.is_active and t.visit_type = 'new_iro' order by 1`).map((q) => q.position)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
     expect(await needsUpdate()).toBe(false);
-    expect((await sql`select visit_type, version, is_active from questionnaire_templates order by 1, 2`).map((t) => [t.visit_type, t.version, t.is_active])).toEqual([["new_iro", 1, false], ["new_iro", 2, false], ["new_iro", 3, false], ["new_iro", 4, true], ["follow_up", 1, false], ["follow_up", 2, false], ["follow_up", 3, true]]);
+    expect((await sql`select visit_type, version, is_active from questionnaire_templates order by 1, 2`).map((t) => [t.visit_type, t.version, t.is_active])).toEqual([["new_iro", 1, false], ["new_iro", 2, false], ["new_iro", 3, false], ["new_iro", 4, false], ["new_iro", 5, true], ["follow_up", 1, false], ["follow_up", 2, false], ["follow_up", 3, true]]);
   });
   it("turns on automatic retries once, with the secret from the server", async () => {
     process.env.CRON_SECRET = "it's-secret";

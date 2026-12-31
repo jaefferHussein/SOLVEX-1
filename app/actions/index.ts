@@ -17,6 +17,7 @@ import { queueMessage, setIntegration } from "@/lib/messages";
 import { audit, clearNotification } from "@/lib/notify";
 import { finishMember, loadContext, lockMember, saveAnswer, startSubmission, submitSubmission } from "@/lib/questionnaire";
 import { addVersion, getReport, notifyAwaiting, refreshHeaders, SectionsSchema } from "@/lib/report";
+import { deleteReports } from "@/lib/remove";
 import { runUpdate, turnOnRetries } from "@/lib/setup";
 import { createShare, markShared, revokeShare } from "@/lib/share";
 import { UserError, type AssignmentMember } from "@/lib/types";
@@ -327,6 +328,12 @@ export async function sendReports(reportIds: string[], allowRepeat: boolean): Pr
 /** Makes a private link for the manager. Nothing is sent: the administrator passes the link on. */
 export async function shareReports(reportIds: string[]): Promise<ActionResult> {
   return adminAction(async (admin) => ({ data: await createShare(parse(z.array(id).min(1, "Select at least one report.").max(50), reportIds), admin.id) }));
+}
+export async function removeReports(reportIds: string[]): Promise<ActionResult> {
+  return adminAction(async (admin) => {
+    const n = await deleteReports(parse(z.array(id).min(1, "Select at least one report.").max(50), reportIds), admin.id);
+    return { message: n === 1 ? "Report deleted." : `${n} reports deleted.` };
+  });
 }
 export async function markSent(reportIds: string[]): Promise<ActionResult> {
   return adminAction(async (admin) => { await markShared(parse(z.array(id).min(1).max(50), reportIds), admin.id); return { message: "Marked as sent to your manager." }; });

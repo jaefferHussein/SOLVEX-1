@@ -22,9 +22,9 @@ export function Nav({ unread, name, simulator }: { unread: number; name: string;
         const active = isActive(href);
         return (
           <li key={href}>
-            <Link href={href} aria-current={active ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium transition-colors ${active ? "bg-white text-brand-deep" : "text-side-ink hover:bg-white/10 hover:text-white"}`}>
+            <Link href={href} aria-current={active ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium transition-colors ${active ? "bg-brand text-on-brand" : "text-side-ink hover:bg-white/10 hover:text-white"}`}>
               <Icon size={19} aria-hidden /><span className="flex-1">{label}</span>
-              {href === "/notifications" && unread > 0 && <span className="rounded-full bg-bad px-2 text-xs leading-5 font-bold text-white">{count}</span>}
+              {href === "/notifications" && unread > 0 && <span className="rounded-full bg-alert px-2 text-xs leading-5 font-bold text-white">{count}</span>}
             </Link>
           </li>
         );
@@ -33,11 +33,11 @@ export function Nav({ unread, name, simulator }: { unread: number; name: string;
   );
   return (
     <>
-      <div className="sticky top-0 z-30 flex items-center justify-between bg-side px-4 py-2.5 text-white lg:hidden">
+      <div className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-side px-4 py-2.5 text-white lg:hidden">
         <Link href="/" aria-label="EXM, home"><Logo className="w-24" /></Link>
-        <Link href="/notifications" className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg hover:bg-white/10" aria-label={`Notifications, ${unread} unread`}><Bell size={21} aria-hidden />{unread > 0 && <span className="rounded-full bg-bad px-1.5 text-xs leading-5 font-bold">{count}</span>}</Link>
+        <Link href="/notifications" className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg hover:bg-white/10" aria-label={`Notifications, ${unread} unread`}><Bell size={21} aria-hidden />{unread > 0 && <span className="rounded-full bg-alert px-1.5 text-xs leading-5 font-bold">{count}</span>}</Link>
       </div>
-      <nav id="menu" aria-label="Main" className={`side ${open ? "flex" : "hidden"} fixed inset-x-0 top-16 bottom-16 z-20 flex-col overflow-y-auto bg-side p-4 text-white lg:sticky lg:inset-auto lg:top-0 lg:flex lg:h-dvh lg:w-60 lg:shrink-0`}>
+      <nav id="menu" aria-label="Main" className={`${open ? "flex" : "hidden"} fixed inset-x-0 top-16 bottom-16 z-20 flex-col overflow-y-auto border-line bg-side p-4 text-white lg:sticky lg:border-r lg:inset-auto lg:top-0 lg:flex lg:h-dvh lg:w-60 lg:shrink-0`}>
         <Link href="/" aria-label="EXM, home" className="mb-8 hidden px-3 pt-2 lg:block"><Logo className="w-36" /></Link>
         {list(DAILY)}
         <div className="my-4 border-t border-white/15" />

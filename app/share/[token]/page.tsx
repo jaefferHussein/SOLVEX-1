@@ -14,9 +14,9 @@ export default async function Page({ params }: { params: Promise<{ token: string
   const current = reports?.filter((r) => r.current) ?? [];
   return (
     <>
-    <header className="bg-side text-white"><div className="mx-auto max-w-3xl px-4 py-7"><h1><Logo className="w-40" /></h1><p className="mt-2 text-side-ink">Daily Rollout Reports for DHL IROs</p></div></header>
+    <header className="border-b border-line bg-side text-white"><div className="mx-auto max-w-3xl px-4 py-7"><h1><Logo className="w-40" /></h1><p className="mt-2 text-side-ink">Daily Rollout Reports for DHL IROs</p></div></header>
     <main className="mx-auto max-w-3xl px-4 py-8">
-      {!reports ? <div className="panel p-6"><h2>This link does not work any more</h2><p className="mt-1 text-muted">It has expired or was turned off. Please ask for a new link.</p></div> : (
+      {!reports?.length ? <div className="panel p-6"><h2>This link does not work any more</h2><p className="mt-1 text-muted">It has expired or was turned off. Please ask for a new link.</p></div> : (
         <div className="space-y-8">
           {current.length > 1 && (
             <div className="flex flex-wrap items-center justify-between gap-4">

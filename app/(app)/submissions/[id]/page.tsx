@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { generateEarly } from "@/app/actions";
 import { AnswerList, ClarificationBox, IroResolver, ReportEditor } from "@/components/review";
+import { DeleteReports } from "@/components/delete-reports";
 import { ActionButton } from "@/components/client";
 import { Empty, Note, PageHead, ReportBadge, Simulated } from "@/components/ui";
 import { sql } from "@/lib/db";
@@ -57,6 +58,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <section aria-label="Report">
           {!r ? <Empty title="The report is not written yet"><p className="mb-4">It is written when everyone has submitted, or you can start now.</p><ActionButton className="btn btn-primary" action={generateEarly.bind(null, id)}>Generate report now</ActionButton></Empty>
             : <ReportEditor key={`${r.id}:${r.current_version}:${r.status}`} report={{ id: r.id, status: r.status as ReportStatus, version: r.current_version, error: r.error, hasPdf: !!r.pdf_path }} content={r.content} settled={settled} edited={versions.some((v) => v.source === "edit")} />}
+          {r && <div className="mt-4"><DeleteReports ids={[r.id]} names={[`${s.iro_name ?? (val("iro_name") || "Unknown location")}, ${s.full_name}, ${longDate(s.date)}`]} goTo="/reports" label="Delete report" /></div>}
           {versions.length > 0 && (
             <details className="mt-4"><summary className="link w-fit">History ({versions.length} version{versions.length === 1 ? "" : "s"})</summary>
               <ul className="mt-2 space-y-1">{versions.map((v) => <li key={v.version}>Version {v.version}: {SOURCE[v.source]}, {dateTime(v.created_at)}{r?.approved_version === v.version && <b> (approved{r.approved_at ? ` ${dateTime(r.approved_at)}` : ""})</b>}</li>)}</ul>

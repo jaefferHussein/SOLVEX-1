@@ -5,6 +5,7 @@ import { Note } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { simulatorEnabled } from "@/lib/channels/config";
 import { sql } from "@/lib/db";
+import { today, ZONE } from "@/lib/time";
 import { needsUpdate } from "@/lib/setup";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export const maxDuration = 60;
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const admin = await requireAdmin();
   const update = await needsUpdate();
-  const [n] = await sql<{ unread: number }[]>`select count(*)::int as unread from notifications where read_at is null`;
+  const [n] = await sql<{ unread: number }[]>`select count(*)::int as unread from notifications where read_at is null and (updated_at at time zone ${ZONE})::date = ${today()}`;
   return (
     <ToastProvider>
       <div className="lg:flex">

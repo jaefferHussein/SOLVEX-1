@@ -43,7 +43,7 @@ export async function loadContext(db: Db, am: AssignmentMember): Promise<Context
 export async function startSubmission(tx: Tx, am: AssignmentMember): Promise<Context> {
   const [s] = await tx<{ id: string }[]>`
     insert into submissions (assignment_member_id, template_id, seq)
-    select ${am.id}, t.id, (select count(*) + 1 from submissions where assignment_member_id = ${am.id})
+    select ${am.id}, t.id, (select coalesce(max(seq), 0) + 1 from submissions where assignment_member_id = ${am.id})
     from assignments a join questionnaire_templates t on t.visit_type = a.visit_type and t.is_active where a.id = ${am.assignment_id}
     returning id`;
   if (!s) throw new Error("There is no active questionnaire for this visit type.");

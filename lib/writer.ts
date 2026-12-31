@@ -28,6 +28,9 @@ const usageText = (v: string) =>
   v === "Not using it yet" ? "The clerks are not using Afropay yet."
   : /effectively$|difficulty$/i.test(v) ? `The clerks are using Afropay ${v.toLowerCase()}.` : `We rated their use of Afropay “${v}”.`;
 
+const volume = (count?: string | null, total?: string | null) =>
+  count && total ? ` Transactions completed: ${count}, with a total value of ${total} birr.` : count ? ` Transactions completed: ${count}.` : total ? ` The total value was ${total} birr.` : "";
+
 /** Capital letter at the start and a full stop at the end. The words stay as typed. */
 export const sentence = (s: string) => {
   const t = s.trim();
@@ -44,7 +47,7 @@ export function writeFromAnswers(i: NarrativeInput): Narrative {
   const training = a.understanding ? understandingText(a.understanding) : lines(i.source.training);
   const support = a.support_rating ? cooperationText(a.support_rating) : lines(i.source.owner_feedback);
   const use =
-    a.afropay_in_use === "Yes" ? "The clerks have started processing transactions with Afropay."
+    a.afropay_in_use === "Yes" ? `The clerks have started processing transactions with Afropay.${volume(a.transactions_count, a.transactions_total)}`
     : a.afropay_in_use === "No" ? "The clerks have not started processing transactions with Afropay yet."
     : a.afropay_usage ? usageText(a.afropay_usage) : "";
   const reported = lines(i.source.problems);

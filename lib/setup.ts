@@ -7,14 +7,14 @@ import { UserError } from "./types";
 // One-press setup, so the administrator never has to paste SQL.
 
 /** In order. Each file skips what is already there. */
-const UPDATES = ["20261231000003_questions_v2_and_manager_links.sql", "20261231000004_professional_questions.sql", "20261231000005_one_question_for_points_and_clerks.sql"];
+const UPDATES = ["20261231000003_questions_v2_and_manager_links.sql", "20261231000004_professional_questions.sql", "20261231000005_one_question_for_points_and_clerks.sql", "20261231000006_transactions.sql"];
 
 /** True until the newest questions and the manager links are in the database. */
 export async function needsUpdate(): Promise<boolean> {
   const [r] = await sql<{ ok: boolean }[]>`
     select to_regclass('public.report_share_items') is not null
       and (select count(distinct t.visit_type) from questionnaire_templates t join questions q on q.template_id = t.id where t.is_active and q.options::text ~ 'very_cooperative|very_well') = 2
-      and exists (select 1 from questionnaire_templates t join questions q on q.template_id = t.id where t.is_active and q.key = 'points_and_clerks') as ok`;
+      and exists (select 1 from questionnaire_templates t join questions q on q.template_id = t.id join questions x on x.template_id = t.id and x.key = 'transactions_count' where t.is_active and q.key = 'points_and_clerks') as ok`;
   return !r!.ok;
 }
 

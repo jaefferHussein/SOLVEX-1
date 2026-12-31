@@ -11,7 +11,7 @@ export function ExcuseButton({ amId, name }: { amId: string; name: string }) {
   return (
     <>
       <button type="button" className="btn btn-small" onClick={() => ref.current?.showModal()}>Excuse</button>
-      <dialog ref={ref} className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl border border-line p-6 text-ink backdrop:bg-ink/40">
+      <dialog ref={ref} className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl border border-line p-6 text-ink backdrop:bg-black/70">
         <form onSubmit={(e) => { e.preventDefault(); run(() => excuseMember(amId, reason), () => ref.current?.close()); }}>
           <h2>Excuse {name}?</h2>
           <p className="mt-1 mb-4 text-muted">The assignment can then finish without this report.</p>

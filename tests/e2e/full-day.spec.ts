@@ -19,7 +19,7 @@ test.afterAll(() => sql.end());
 
 const ANSWERS: Record<string, string> = {
   "Who is the owner": "Ato Bekele", "How many service points and clerks": "2 service points and 4 clerks", "What work did you complete": "System setup and clerk training",
-  "How did the training go": "The clerks can use it alone", "Have the clerks started": "Yes", "peak hours": "I don't know", "What problems": "Internet is slow",
+  "How did the training go": "The clerks can use it alone", "Have the clerks started": "Yes", "How many transactions": "3", "total value": "1,500", "peak hours": "I don't know", "What problems": "Internet is slow",
   "How cooperative": "Very cooperative", "Is a follow-up": "No", "How would you rate": "4 - Very good",
 };
 const answerFor = (question: string, own: Record<string, string>) => {
@@ -63,7 +63,7 @@ test("a full day with three people, from assignment to the manager's mailbox", a
   await page.getByLabel("Email").fill("jaeffer@example.com");
   await page.getByLabel("Password").fill("correct-horse-battery");
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("heading", { name: "Daily Rollout Reports" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Today, / })).toBeVisible();
 
   // Register members with the Add New Member button
   await page.getByRole("link", { name: "Team Members" }).click();
@@ -234,6 +234,7 @@ test("a full day with three people, from assignment to the manager's mailbox", a
   await expect(page.getByRole("link", { name: /Meron/ })).toHaveCount(0);
   await page.getByRole("link", { name: "Day overview" }).click();
   await expect(page.getByText("4.0 of 5")).toBeVisible();
+  await expect(page.getByText("4,500", { exact: true })).toBeVisible(); // 3 x 1,500 birr
   await shot(page, "day");
   for (const p of ["/notifications", "/iros", "/assignments", "/settings/questions"]) { await page.goto(p); await expect(page.locator("h1")).toBeVisible(); await shot(page, p.slice(1).replace("/", "-")); }
 

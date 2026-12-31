@@ -30,7 +30,7 @@ test("an older database is updated with one button", async ({ page }) => {
   await expect(page.getByText("One update is waiting")).toBeVisible();
   await page.getByRole("button", { name: "Update now" }).click();
   await expect(page.getByText("One update is waiting")).toHaveCount(0);
-  expect((await sql`select count(*)::int as n from questions q join questionnaire_templates t on t.id = q.template_id where t.is_active`)[0]!.n).toBe(24);
+  expect((await sql`select count(*)::int as n from questions q join questionnaire_templates t on t.id = q.template_id where t.is_active`)[0]!.n).toBe(26);
   await page.goto("/settings/questions");
   await expect(page.getByText("What are the IRO's peak hours? Select an option, or type your own answer.")).toBeVisible();
 });
@@ -79,11 +79,13 @@ test("WhatsApp is hidden everywhere and Telegram still works", async ({ page }) 
   await chat.getByRole("button", { name: "No, I'm finished" }).last().click();
   await expect(chat.getByText("Everything is submitted")).toBeVisible();
   await page.goto("/");
+  await page.getByRole("link", { name: "Review, approve and send" }).click();
   await page.getByRole("link", { name: /Meron.*Ayat IRO/ }).click();
   await page.getByRole("button", { name: "Yes, confirm" }).click();
   await expect(page.getByText("We visited Ayat IRO (Ayat) on")).toContainText(/for a new IRO visit\. We set up the system\. We did not train the clerks on this visit\. The clerks have not started processing transactions with Afropay yet\. We encountered no problems or challenges\. A follow-up visit is required\. We rated the visit 5 out of 5\.$/);
   await expect(page.getByText(/simulated/i)).toHaveCount(0); // the free writer is a real feature
   await page.getByRole("button", { name: "Approve report" }).click();
+  await expect(page.getByRole("link", { name: "Send to manager" })).toBeVisible();
   await page.goto("/");
   await expect(page.getByText("1 approved, ready to send to your manager.")).toBeVisible();
   await page.getByRole("link", { name: "Send to manager" }).click();
@@ -112,4 +114,34 @@ test("WhatsApp is hidden everywhere and Telegram still works", async ({ page }) 
   await expect(page).toHaveURL(/\/reports$/);
   await page.goto("/");
   await expect(page.getByText("All team reports received")).toHaveCount(0); // nothing left to do
+  await expect(page.getByText("report sent to your manager.")).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/home-done.png`, fullPage: true });
+
+  // The next day the page is empty again, and only unfinished work is mentioned
+  await sql`update assignments set assignment_date = assignment_date - 1`;
+  await page.goto("/");
+  await expect(page.getByText("Nobody is out yet today.")).toBeVisible();
+  await expect(page.getByText(/earlier day/)).toHaveCount(0);
+  await sql`update reports set status = 'approved'`;
+  await page.goto("/");
+  await expect(page.getByText("1 visit from an earlier day is not finished.")).toBeVisible();
+  await page.getByRole("link", { name: "View", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Not finished yet" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Meron/ })).toBeVisible();
+
+  // Deleting always asks first
+  await page.goto("/reports");
+  await page.getByRole("checkbox", { name: "Select Meron's report" }).check();
+  await page.getByRole("button", { name: "Delete (1)" }).click();
+  await expect(page.getByRole("heading", { name: "Are you sure you want to delete this report?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/delete.png` });
+  await page.getByRole("button", { name: "Cancel" }).click();
+  expect((await sql`select count(*)::int as n from reports`)[0]!.n).toBe(1);
+  await page.getByRole("link", { name: /Meron.*Ayat IRO/ }).click();
+  await page.getByRole("button", { name: "Delete report" }).click();
+  await page.getByRole("button", { name: "Yes, delete it" }).click();
+  await expect(page).toHaveURL(/\/reports$/);
+  await expect(page.getByText("No reports yet")).toBeVisible();
+  expect((await sql`select count(*)::int as n from submissions`)[0]!.n).toBe(0);
 });

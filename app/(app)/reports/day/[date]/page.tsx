@@ -20,7 +20,7 @@ export default async function Page({ params }: { params: Promise<{ date: string 
     const a = effectiveAnswers(d);
     const n = (k: string) => Number(a.get(k)?.value ?? 0);
     const problems = a.get("problems")?.value as string | null | undefined;
-    return { ...s, d, trained: n("people_trained"), tx: n("transactions_count"), birr: n("transactions_total"), problems: problems && !isNone(problems) ? problems : null, counted: d.questions.some((q) => q.key === "people_trained"),
+    return { ...s, d, trained: n("people_trained"), tx: n("transactions_count"), birr: n("transactions_total"), problems: problems && !isNone(problems) ? problems : null, trainedAsked: d.questions.some((q) => q.key === "people_trained"), counted: d.questions.some((q) => q.key === "transactions_count"),
       inUse: a.get("afropay_in_use")?.value as boolean | null | undefined, rating: Number(a.get("rating")?.value ?? 0) };
   }));
   const sum = (k: "trained" | "tx" | "birr") => rows.reduce((t, r) => t + r[k], 0).toLocaleString("en-US");
@@ -32,12 +32,12 @@ export default async function Page({ params }: { params: Promise<{ date: string 
       {!rows.length ? <Empty title="No submitted reports on this day" /> : (
         <>
           <dl className="panel mb-3 flex flex-wrap gap-x-10 gap-y-4 px-6 py-4">
-            {[["People reporting", new Set(rows.map((r) => r.d.full_name)).size], ["Locations", new Set(rows.map((r) => r.field_visit_id ?? r.id)).size], ...(counted ? [["People trained", sum("trained")], ["Transactions", sum("tx")], ["Total birr", sum("birr")]] : []),
+            {[["People reporting", new Set(rows.map((r) => r.d.full_name)).size], ["Locations", new Set(rows.map((r) => r.field_visit_id ?? r.id)).size], ...(rows.some((r) => r.trainedAsked) ? [["People trained", sum("trained")]] : []), ...(counted ? [["Transactions", sum("tx")], ["Total birr", sum("birr")]] : []),
               ...(rated.length ? [["Average rating", `${(rated.reduce((t, r) => t + r.rating, 0) / rated.length).toFixed(1)} of 5`]] : [])].map(([l, v]) => (
               <div key={l}><dt className="hint">{l}</dt><dd className="text-lg font-bold">{v}</dd></div>
             ))}
           </dl>
-          {shared && <p className="hint mb-6">Some people visited the same location, so training and transactions may be counted twice.</p>}
+          {shared && <p className="hint mb-6">Some people visited the same location, so transactions may be counted twice.</p>}
           <ul className="panel mt-6 divide-y divide-line">
             {rows.map((r) => (
               <li key={r.id} className="px-5 py-4">
@@ -45,8 +45,8 @@ export default async function Page({ params }: { params: Promise<{ date: string 
                   <Link className="link" href={`/submissions/${r.id}`}>{r.d.full_name}: {r.d.iro_name ?? "IRO not confirmed"}</Link>
                   <span className="text-muted">{r.d.iro_location}</span><span className="text-muted">{VISIT_LABEL[r.d.visit_type]}</span>{r.status && <ReportBadge status={r.status} />}
                 </div>
-                <p className="mt-1">{r.counted ? `Trained ${r.trained}. Transactions ${r.tx}${r.birr ? `, ${r.birr.toLocaleString("en-US")} birr` : ""}.`
-                  : [typeof r.inUse === "boolean" && `Using Afropay: ${r.inUse ? "Yes" : "No"}.`, r.rating > 0 && `Rating ${r.rating} of 5.`].filter(Boolean).join(" ")}</p>
+                <p className="mt-1">{r.trainedAsked ? `Trained ${r.trained}. Transactions ${r.tx}${r.birr ? `, ${r.birr.toLocaleString("en-US")} birr` : ""}.`
+                  : [typeof r.inUse === "boolean" && `Using Afropay: ${r.inUse ? "Yes" : "No"}.`, r.inUse && r.counted && `Transactions ${r.tx}, ${r.birr.toLocaleString("en-US")} birr.`, r.rating > 0 && `Rating ${r.rating} of 5.`].filter(Boolean).join(" ")}</p>
                 <p className={r.problems ? "text-wait" : "text-muted"}>{r.problems ? `Problems: ${r.problems}` : "No problems reported."}</p>
               </li>
             ))}
