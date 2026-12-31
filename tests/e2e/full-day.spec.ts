@@ -63,7 +63,7 @@ test("a full day with three people, from assignment to the manager's mailbox", a
   await page.getByLabel("Email").fill("jaeffer@example.com");
   await page.getByLabel("Password").fill("correct-horse-battery");
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("heading", { name: /EXM GLOBAL.*Afropay/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "SOLVEX" })).toBeVisible();
 
   // Register members with the Add New Member button
   await page.getByRole("link", { name: "Team Members" }).click();
@@ -97,9 +97,9 @@ test("a full day with three people, from assignment to the manager's mailbox", a
 
   // NEW IRO, three people, no location asked
   await page.goto("/");
-  await page.getByRole("link", { name: "NEW IRO" }).click();
+  await page.getByRole("link", { name: "New IRO visit" }).click();
   for (const n of [/Jaeffer/, /Temesgen/, /Meron/]) await page.getByRole("checkbox", { name: n }).check();
-  await expect(page.getByText("Internal report: answer inside AFORS.")).toBeVisible();
+  await expect(page.getByText("Internal report: answer inside SOLVEX.")).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "Temesgen" }).getByRole("checkbox", { name: "Telegram" })).toBeDisabled();
   await shot(page, "new-assignment");
   await page.getByRole("button", { name: /Preview/ }).click();
@@ -108,7 +108,7 @@ test("a full day with three people, from assignment to the manager's mailbox", a
   await expect(page.getByText("REPORTS STILL PENDING")).toBeVisible();
   const assignment = page.url();
 
-  // Jaeffer answers inside AFORS
+  // Jaeffer answers inside SOLVEX
   await page.getByRole("link", { name: "Continue my report" }).click();
   const own = { "What is the name": "DHL HQ", "Where is it": "Gerji", "What kind": "DHL Headquarters" };
   await expect(page.getByRole("button", { name: "Submit my report" })).toBeDisabled();
@@ -154,7 +154,7 @@ test("a full day with three people, from assignment to the manager's mailbox", a
   await expect(page.getByText("ALL TEAM REPORTS RECEIVED")).toBeVisible();
   await expect(page.getByText(/Your reports are ready for review/)).toBeVisible();
   await shot(page, "dashboard-complete");
-  await page.getByRole("link", { name: "REVIEW, APPROVE & SEND" }).click();
+  await page.getByRole("link", { name: "Review, approve and send" }).click();
   await expect(page).toHaveURL(`${assignment}/review`);
 
   for (const name of ["Jaeffer", "Temesgen", "Meron"]) {
@@ -190,7 +190,7 @@ test("a full day with three people, from assignment to the manager's mailbox", a
   await boss.goto(link);
   for (const t of ["Ayat IRO", "Cherkos IRO", "DHL HQ"]) await expect(boss.getByRole("heading", { name: t })).toBeVisible();
   await expect(boss.getByText("The internet connection is slow in the afternoon.")).toBeVisible();
-  await expect(boss.getByText("4 out of 5")).toHaveCount(3);
+  await expect(boss.getByText("4 out of 5", { exact: true })).toHaveCount(3);
   expect(await boss.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await shot(boss, "manager-phone");
   const pdfUrl = new URL((await boss.getByRole("link", { name: "Open PDF" }).first().getAttribute("href"))!, link).href;

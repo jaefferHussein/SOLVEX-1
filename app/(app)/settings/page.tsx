@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Settings" };
 
 const PROVIDERS: [Provider, string, string][] = [
   ["whatsapp", "WhatsApp", "Sends questionnaires through the WhatsApp Business Cloud API."], ["telegram", "Telegram", "Sends questionnaires through your Telegram bot."],
-  ["email", "Email", "Sends approved PDFs to your manager."], ["ai", "AI reports", "Writes the reports from the answers."],
+  ["email", "Email", "Optional. Sends approved PDFs to your manager. You can also share a link instead."], ["ai", "AI writing (optional, paid)", "You do not need this. SOLVEX already writes every report from the answers, for free."],
 ];
 export default async function Page() {
   const [manager, [channel], integrations] = await Promise.all([
@@ -30,9 +30,9 @@ export default async function Page() {
           return (
             <li key={p} className="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4">
               <div className="min-w-60 flex-1"><p className="font-semibold">{name}</p><p className="hint">{about}</p>
-                {missing.length > 0 && <p className="hint">Missing on the server: <span className="break-all">{missing.join(", ")}</span></p>}
+                {missing.length > 0 && p !== "ai" && <p className="hint">Missing on the server: <span className="break-all">{missing.join(", ")}</span></p>}
                 {!missing.length && i?.last_error && <p className="text-sm text-bad">Last test failed: {i.last_error}</p>}</div>
-              {missing.length ? <span className="flex gap-2">{partly && <Badge tone="bad">Not fully configured</Badge>}<Badge tone="wait">SIMULATED</Badge></span>
+              {missing.length ? <span className="flex gap-2">{partly && <Badge tone="bad">Not fully configured</Badge>}{p === "ai" ? <Badge>Off</Badge> : <Badge tone="wait">SIMULATED</Badge>}</span>
                 : i?.verified_at ? <Badge tone="good">Verified {dateTime(i.verified_at)}</Badge> : <Badge tone="wait">Configured but not tested</Badge>}
               {!missing.length && <ActionButton className="btn btn-small" action={testIntegration.bind(null, p)}>Send a test</ActionButton>}
             </li>

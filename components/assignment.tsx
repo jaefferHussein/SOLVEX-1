@@ -23,7 +23,7 @@ export function StatusBanner({ a, showTitle = true }: { a: AssignmentCard; showT
       <section className="rounded-xl border border-wait-line bg-wait-soft p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="text-xl text-wait">REPORTS STILL PENDING</h2>
+            <h2 className="text-xl text-wait">Reports still pending</h2>
             <p className="mt-0.5">{received} of {total} received{excused ? `, ${excused} excused` : ""}. Waiting for {pending.map((m) => m.full_name).join(", ")}.</p>
             {showTitle && <Link href={`/assignments/${a.id}`} className="link">{what}</Link>}
           </div>
@@ -48,11 +48,11 @@ export function StatusBanner({ a, showTitle = true }: { a: AssignmentCard; showT
     <section className="rounded-xl border border-good-line bg-good-soft p-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl text-good">{excused ? `${received} OF ${total} REPORTS RECEIVED, ${excused} EXCUSED` : "ALL TEAM REPORTS RECEIVED"}</h2>
+          <h2 className="text-xl text-good">{excused ? `${received} of ${total} reports received, ${excused} excused` : "All team reports received"}</h2>
           <p className="mt-0.5">{excused ? "Everyone who could report has submitted." : "All assigned team members have submitted their field reports."} {text}</p>
           {showTitle && <Link href={`/assignments/${a.id}`} className="link">{what}</Link>}
         </div>
-        {all > writing && <Link href={`/assignments/${a.id}/review`} className={`btn ${sent === all ? "" : "btn-primary"}`}>{sent === all ? "View reports" : "REVIEW, APPROVE & SEND"}</Link>}
+        {all > writing && <Link href={`/assignments/${a.id}/review`} className={`btn ${sent === all ? "" : "btn-primary"}`}>{sent === all ? "View reports" : "Review, approve and send"}</Link>}
       </div>
     </section>
   );

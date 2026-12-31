@@ -6,6 +6,7 @@ import { notify } from "./notify";
 import { isNone } from "./questionnaire";
 import type { SectionKey, Sections } from "./sections";
 import { longDate } from "./time";
+import { SYSTEM_ONLY } from "./writer";
 import { BRANCH_LABEL, UserError, VISIT_LABEL, type VisitType } from "./types";
 
 export const NOT_PROVIDED = "Not provided";
@@ -55,7 +56,7 @@ const ASKED_FOR: Record<keyof Source, string[]> = {
   owner_feedback: ["owner_feedback", "support_rating"], problems: ["problems"], follow_up: ["follow_up_needed"],
 };
 
-/** Facts are copied from the stored answers by code. The AI only words the descriptive parts. */
+/** Facts are copied from the stored answers by code. */
 export function buildFacts(s: SubmissionData) {
   const answers = effectiveAnswers(s);
   const get = (key: string) => {
@@ -85,7 +86,7 @@ export function buildFacts(s: SubmissionData) {
     : NOT_PROVIDED;
   const problems = answers.get("has_problems")?.value === false ? "None" : get("problems");
   const support = get("support_given");
-  const noTraining = answers.get("activities")?.value === "Orchestrated the system only";
+  const noTraining = answers.get("activities")?.value === SYSTEM_ONLY;
   const rating = asked("rating") ? (get("rating") ? `${get("rating")} out of 5` : NOT_PROVIDED) : "";
   const earlier = get("earlier_problems");
   const followUpNeeded = answers.get("follow_up_needed")?.value;
@@ -93,7 +94,7 @@ export function buildFacts(s: SubmissionData) {
     activities: [["Activities", get("activities")], ["Support, retraining or other activities given", support]],
     training: [["People trained", get("people_trained")], ["Topics", get("training_topics")], ["Result", noTraining ? "There was no training on this visit." : get("training_result")], ["Understanding of the system", withLabel("Understanding of the system", get("understanding"))]],
     owner_feedback: [["Feedback from the owner or responsible person", get("owner_feedback")], ["Support from the clerks and the owner", withLabel("How supportive they are", get("support_rating"))]],
-    problems: [["Problems found", problems && isNone(problems) ? "No problems were reported." : problems], ["Earlier problems", earlier]],
+    problems: [["Problems found", problems && isNone(problems) ? "No problems or challenges were reported." : problems], ["Earlier problems", earlier]],
     follow_up: [["Decision", followUpNeeded === undefined || followUpNeeded === null ? null : followUpNeeded ? "A follow-up visit is needed." : "No follow-up is needed."], ["Details", get("follow_up_detail")]],
   };
   return {
@@ -103,7 +104,7 @@ export function buildFacts(s: SubmissionData) {
       `${s.visit_type === "new_iro" || !asked("earlier_problems") ? "Owner" : "Person met"}: ${or(get("owner_name"))}`,
       asked("service_points") && `Service points: ${or(get("service_points"))}`, asked("clerks") && `Clerks: ${or(get("clerks"))}`,
     ].filter(Boolean).join("\n"),
-    transactions, rating, source,
+    transactions, rating, source, answers: Object.fromEntries(s.questions.map((q) => [q.key, get(q.key)])),
     notAsked: NARRATED.filter((k) => !asked(...ASKED_FOR[k])),
     clarifications: s.clarifications.filter((c) => c.reply).map((c) => ({ question: c.question, reply: c.reply! })),
   };
@@ -121,15 +122,15 @@ export async function generateReport(reportId: string) {
   if (!r || r.status !== "generating") return;
   const s = (await loadSubmission(sql, r.submission_id))!;
   const f = buildFacts(s);
-  const { narrative, simulated } = await writeNarrative({ ...f.header, date: longDate(f.header.date), transactions: f.transactions, rating: f.rating, source: f.source, clarifications: f.clarifications });
+  const { narrative, byAi } = await writeNarrative({ ...f.header, date: longDate(f.header.date), transactions: f.transactions, rating: f.rating, source: f.source, answers: f.answers, clarifications: f.clarifications });
   const content: ReportContent = { ...f.header, sections: { ...narrative, outlet: f.outlet, transactions: f.transactions, rating: f.rating } };
   // A topic that this questionnaire does not cover is left out, unless a clarification filled it.
   for (const k of f.notAsked) if (content.sections[k] === NOT_PROVIDED) content.sections[k] = "";
   const evidence = JSON.stringify([f, longDate(s.date), s.original.map((a) => a.raw)]);
   const odd = unsupportedNumbers(Object.values(narrative).join(" "), evidence);
-  const warnings = odd.length ? [`The AI wrote ${odd.join(", ")}, which is not in the original answers. Please check it.`] : [];
+  const warnings = odd.length ? [`The report says ${odd.join(", ")}, which is not in the original answers. Please check it.`] : [];
   await sql.begin(async (tx) => {
-    const added = await addVersion(tx, reportId, content, simulated ? "ai_simulated" : "ai", null, warnings, "generating");
+    const added = await addVersion(tx, reportId, content, byAi ? "ai" : "ai_simulated", null, warnings, "generating");
     if (!added) return;
     await notify(tx, { kind: "report_ready", title: `${s.full_name}'s report is ready for review`, body: content.iroName, href: `/reports/${reportId}`, key: `report:${reportId}` });
     await notifyAwaiting(tx, s.assignment_id);

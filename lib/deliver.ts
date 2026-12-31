@@ -65,7 +65,7 @@ export async function deliverReport({ deliveryId }: Record<string, string>) {
       from: process.env.EMAIL_FROM,
       to: { name: d.recipient_name, address: d.recipient },
       subject: `Afropay ${c.visitType} report: ${c.iroName}, ${longDate(c.date)}`,
-      text: `Dear ${d.recipient_name},\n\nPlease find attached the Afropay rollout report for ${c.iroName}, ${longDate(c.date)}, prepared by ${c.preparedBy}.\n\nEXM GLOBAL`,
+      text: `Dear ${d.recipient_name},\n\nPlease find attached the Afropay rollout report for ${c.iroName}, ${longDate(c.date)}, prepared by ${c.preparedBy}.\n\nSOLVEX`,
       attachments: [{ filename: d.file_name, content: pdf, contentType: "application/pdf" }],
       messageId: `<${d.id}@afors>`,
     });
@@ -86,5 +86,5 @@ export async function deliveryFailed(deliveryId: string, error: string) {
 }
 
 export async function testEmail(to: string) {
-  await transport().sendMail({ from: process.env.EMAIL_FROM, to, subject: "AFORS test message", text: "This is a test from AFORS. Email sending works." });
+  await transport().sendMail({ from: process.env.EMAIL_FROM, to, subject: "SOLVEX test message", text: "This is a test from SOLVEX. Email sending works." });
 }

@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Wordmark } from "@/components/logo";
+import { SectionBody } from "@/components/report-body";
 import { shownSections } from "@/lib/sections";
 import { openShare } from "@/lib/share";
 import { longDate } from "@/lib/time";
@@ -10,9 +12,9 @@ export default async function Page({ params }: { params: Promise<{ token: string
   const { token } = await params;
   const reports = await openShare(token);
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 sm:py-12">
-      <h1>EXM GLOBAL <span aria-hidden>🤝</span> Afropay</h1>
-      <p className="mt-1 mb-8 text-muted">Daily Rollout Reports for DHL IROs</p>
+    <>
+    <header className="bg-side text-white"><div className="mx-auto max-w-3xl px-4 py-7"><h1><Wordmark className="text-3xl" /></h1><p className="mt-2 text-side-ink">Daily Rollout Reports for DHL IROs</p></div></header>
+    <main className="mx-auto max-w-3xl px-4 py-8">
       {!reports ? <div className="panel p-6"><h2>This link does not work any more</h2><p className="mt-1 text-muted">It has expired or was turned off. Please ask for a new link.</p></div> : (
         <div className="space-y-8">
           {reports.map((r) => r.current ? (
@@ -22,12 +24,13 @@ export default async function Page({ params }: { params: Promise<{ token: string
                 <a className="btn btn-primary" href={`/share/${token}/pdf/${r.id}`}>Open PDF</a>
               </header>
               <div className="space-y-5 px-5 py-5">
-                {shownSections(r.content.sections).map(([key, title, text]) => <section key={key}><h3>{title}</h3><p className="max-w-[70ch] break-words whitespace-pre-line">{text}</p></section>)}
+                {shownSections(r.content.sections).map(([key, title, text]) => <section key={key}><h3 className="text-brand">{title}</h3><SectionBody k={key} text={text} /></section>)}
               </div>
             </article>
           ) : <div key={r.id} className="panel p-5"><p className="font-semibold">A report is being updated</p><p className="text-muted">Please ask for a new link to see the final version.</p></div>)}
         </div>
       )}
     </main>
+    </>
   );
 }

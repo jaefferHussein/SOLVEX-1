@@ -38,7 +38,7 @@ export async function checkCompletion(tx: Tx, assignmentId: string) {
   if (admin?.channel && admin.member_id) {
     await queueMessage(tx, {
       memberId: admin.member_id, channel: admin.channel,
-      out: { text: `AFORS: ${title}. ${body}`, template: { name: "afors_notice", params: [`${title}. ${body}`] } },
+      out: { text: `SOLVEX: ${title}. ${body}`, template: { name: "afors_notice", params: [`${title}. ${body}`] } },
     });
   }
 }

@@ -12,7 +12,7 @@ import { dateTime, longDate } from "@/lib/time";
 import { VISIT_LABEL, type ReportStatus } from "@/lib/types";
 export const metadata: Metadata = { title: "Review report" };
 
-const SOURCE: Record<string, string> = { ai: "Written by AI", ai_simulated: "Simulated AI", edit: "Edited", iro_update: "IRO details updated" };
+const SOURCE: Record<string, string> = { ai: "Written by AI", ai_simulated: "Written from the answers", edit: "Edited", iro_update: "IRO details updated" };
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -56,7 +56,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
         <section aria-label="Report">
           {!r ? <Empty title="The report is not written yet"><p className="mb-4">It is written when everyone has submitted, or you can start now.</p><ActionButton className="btn btn-primary" action={generateEarly.bind(null, id)}>Generate report now</ActionButton></Empty>
-            : <ReportEditor key={`${r.id}:${r.current_version}:${r.status}`} report={{ id: r.id, status: r.status as ReportStatus, version: r.current_version, error: r.error, hasPdf: !!r.pdf_path }} content={r.content} settled={settled} simulated={r.source === "ai_simulated"} edited={versions.some((v) => v.source === "edit")} />}
+            : <ReportEditor key={`${r.id}:${r.current_version}:${r.status}`} report={{ id: r.id, status: r.status as ReportStatus, version: r.current_version, error: r.error, hasPdf: !!r.pdf_path }} content={r.content} settled={settled} edited={versions.some((v) => v.source === "edit")} />}
           {versions.length > 0 && (
             <details className="mt-4"><summary className="link w-fit">History ({versions.length} version{versions.length === 1 ? "" : "s"})</summary>
               <ul className="mt-2 space-y-1">{versions.map((v) => <li key={v.version}>Version {v.version}: {SOURCE[v.source]}, {dateTime(v.created_at)}{r?.approved_version === v.version && <b> (approved{r.approved_at ? ` ${dateTime(r.approved_at)}` : ""})</b>}</li>)}</ul>

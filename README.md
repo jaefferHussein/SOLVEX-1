@@ -1,8 +1,8 @@
-# AFORS
+# SOLVEX
 
-**EXM GLOBAL 🤝 Afropay: Daily Rollout Reports for DHL IROs**
+**Daily Rollout Reports for DHL IROs**
 
-You choose who went out. AFORS sends each person a questionnaire in Telegram, works out which IRO they visited, writes one report per person per location, and sends the PDFs to your manager after you approve them.
+You choose who went out. SOLVEX sends each person a questionnaire in Telegram, works out which IRO they visited, writes one report per person per location, and sends the PDFs to your manager after you approve them.
 
 ## Try it on a computer
 
@@ -14,7 +14,7 @@ You need Node.js 20.9 or newer and Docker.
 4. `npm run create-admin -- you@example.com "Jaeffer"` (it prints your password once)
 5. `npm run dev`, then open http://localhost:3000
 
-Without other keys, WhatsApp, Telegram, email and AI are **SIMULATED**. Use the **Simulator** page to answer as a team member.
+Without other keys, Telegram and email are **SIMULATED**. Use the **Simulator** page to answer as a team member.
 
 ## Put it online
 
@@ -40,7 +40,7 @@ Without other keys, WhatsApp, Telegram, email and AI are **SIMULATED**. Use the 
 
 ### WhatsApp (off by default)
 
-AFORS uses Telegram only. To show WhatsApp in the app, set `WHATSAPP_ENABLED=true` and deploy again.
+SOLVEX uses Telegram only. To show WhatsApp in the app, set `WHATSAPP_ENABLED=true` and deploy again.
 
 Start early: Meta has to check your business and approve the templates.
 
@@ -54,13 +54,14 @@ Start early: Meta has to check your business and approve the templates.
    | `afors_start` | Hello {{1}}. Please report your {{2}} visit for {{3}}. It takes about 5 minutes. Press Start when you are ready. | Start |
    | `afors_continue` | Hello {{1}}. Your visit report is not finished yet. Press Continue to go on where you stopped. | Continue |
    | `afors_clarify` | Hello {{1}}. There is a question about your report: {{2}} Press Answer, then type your reply. | Answer |
-   | `afors_notice` | AFORS update: {{1}} Open AFORS for details. | none |
+   | `afors_notice` | SOLVEX update: {{1}} Open SOLVEX for details. | none |
 
 5. In **Settings**, press **Send a test**. It becomes Verified when Meta reports the delivery.
 
 ### AI and email
 
-- **AI:** set `ANTHROPIC_API_KEY`. The default model keeps request data for 30 days under Anthropic's policy.
+- **Reports are free:** `lib/writer.ts` writes them from the answers with fixed sentences. No AI is needed.
+- **AI (optional, paid):** set `ANTHROPIC_API_KEY` to let Claude word the reports instead. The default model keeps request data for 30 days under Anthropic's policy.
 - **Email:** set `SMTP_URL` and `EMAIL_FROM` from your email provider.
 
 ### Link for the manager

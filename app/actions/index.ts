@@ -15,7 +15,7 @@ import { queueMessage, setIntegration } from "@/lib/messages";
 import { audit, clearNotification } from "@/lib/notify";
 import { finishMember, loadContext, lockMember, saveAnswer, startSubmission, submitSubmission } from "@/lib/questionnaire";
 import { addVersion, getReport, notifyAwaiting, refreshHeaders, SectionsSchema } from "@/lib/report";
-import { createShare, revokeShare } from "@/lib/share";
+import { createShare, markShared, revokeShare } from "@/lib/share";
 import { UserError, type AssignmentMember } from "@/lib/types";
 import type { Tx } from "@/lib/db";
 
@@ -325,6 +325,9 @@ export async function sendReports(reportIds: string[], allowRepeat: boolean): Pr
 export async function shareReports(reportIds: string[]): Promise<ActionResult> {
   return adminAction(async (admin) => ({ data: await createShare(parse(z.array(id).min(1, "Select at least one report.").max(50), reportIds), admin.id) }));
 }
+export async function markSent(reportIds: string[]): Promise<ActionResult> {
+  return adminAction(async (admin) => { await markShared(parse(z.array(id).min(1).max(50), reportIds), admin.id); return { message: "Marked as sent to your manager." }; });
+}
 export async function stopShare(shareId: string): Promise<ActionResult> {
   return adminAction(async (admin) => { await revokeShare(parse(id, shareId), admin.id); return { message: "The link is turned off." }; });
 }
@@ -377,7 +380,7 @@ export async function testIntegration(provider: "whatsapp" | "telegram" | "email
     }
     const [me] = await sql<{ id: string; whatsapp_number: string | null; telegram_chat_id: string | null }[]>`select * from team_members where profile_id = ${admin.id}`;
     if (!me || !(provider === "whatsapp" ? me.whatsapp_number : me.telegram_chat_id)) throw new UserError("Set up this channel on your own member profile first. The test message goes to you.");
-    const text = "This is a test from AFORS.";
+    const text = "This is a test from SOLVEX.";
     await queueMessage(sql, { memberId: me.id, channel: provider, test: true, out: { text, template: { name: "afors_notice", params: [text] } } });
     return { message: provider === "whatsapp" ? "Test sent. It becomes Verified when Meta reports that it was delivered." : "Test sent." };
   });

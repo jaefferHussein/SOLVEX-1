@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <ToastProvider>
       <div className="lg:flex">
         <Nav unread={n!.unread} name={admin.full_name || admin.email} simulator={simulatorEnabled()} />
-        <main className="mx-auto min-w-0 flex-1 px-4 py-6 sm:px-8 lg:max-w-6xl lg:py-8">{children}</main>
+        <main className="mx-auto min-w-0 flex-1 px-4 pt-6 pb-28 sm:px-8 lg:max-w-6xl lg:py-10">{children}</main>
       </div>
       <Live url={process.env.NEXT_PUBLIC_SUPABASE_URL!} apiKey={process.env.NEXT_PUBLIC_SUPABASE_KEY!} />
     </ToastProvider>

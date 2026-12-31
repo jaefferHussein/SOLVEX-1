@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { REPORT_LABEL, STATUS_LABEL, type MemberStatus, type ReportStatus } from "@/lib/types";
 
 type Tone = "neutral" | "info" | "wait" | "good" | "bad";
@@ -19,7 +20,7 @@ export function PageHead({ title, sub, back, children }: { title: string; sub?: 
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
-        {back && <Link href={back.href} className="link mb-1 inline-block text-sm">{back.label}</Link>}
+        {back && <Link href={back.href} className="link mb-1.5 inline-flex items-center gap-1 text-sm"><ArrowLeft size={15} aria-hidden />{back.label}</Link>}
         <h1 className="break-words">{title}</h1>
         {sub && <div className="mt-1 text-muted">{sub}</div>}
       </div>

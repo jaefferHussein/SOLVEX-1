@@ -5,7 +5,7 @@ import { approveReport, queueDelivery } from "@/lib/deliver";
 import { excuse, markFinished, remind, remindAll } from "@/lib/assignments";
 import { applyStatus, messageFailed } from "@/lib/messages";
 import { addVersion, getReport } from "@/lib/report";
-import { activeShares, createShare, openShare, revokeShare } from "@/lib/share";
+import { activeShares, createShare, markShared, openShare, revokeShare } from "@/lib/share";
 import { loadPdf } from "@/lib/supabase-admin";
 
 let w: World;
@@ -290,8 +290,8 @@ describe("Test C: other cases", () => {
     await runJobs();
     const [v] = await sql`select v.content from report_versions v join reports r on r.id = v.report_id join submissions s on s.id = r.submission_id join assignment_members am on am.id = s.assignment_member_id where am.member_id = ${w.meron.id}`;
     expect(v!.content.sections).toMatchObject({
-      outlet: "Owner: Sara", activities: "Retrained two clerks", training: "Understanding of the system: Good", transactions: "How they use Afropay: Better", owner_feedback: "",
-      problems: "Refunds", follow_up: "Decision: A follow-up visit is needed.\nDetails: Check refunds", rating: "3 out of 5",
+      outlet: "Owner: Sara", activities: "Retrained two clerks.", training: "The clerks' understanding of the system was rated “Good”.", transactions: "How they use Afropay: Better", owner_feedback: "",
+      problems: "Refunds.", follow_up: "A follow-up is needed. Reason: Check refunds.", rating: "3 out of 5",
     });
     expect(await count("submissions", `iro_id = '${iro}'`)).toBe(2);
     expect(await count("iros")).toBe(1);
@@ -335,8 +335,8 @@ describe("new IRO questions", () => {
     await runJobs();
     const [v] = await sql`select content from report_versions`;
     expect(v!.content.sections).toMatchObject({
-      outlet: "Owner: Ato Bekele\nService points: 2\nClerks: 4", activities: "Orchestrated the system and trained the clerks", training: "They can use it alone",
-      transactions: "Started using Afropay for transactions: Yes\nPeak hours: Morning", owner_feedback: "How supportive they are: Good", problems: "No problems were reported.", follow_up: "No follow-up is needed.", rating: "4 out of 5",
+      outlet: "Owner: Ato Bekele\nService points: 2\nClerks: 4", activities: "The system was orchestrated and the clerks were trained.", training: "They can use it alone.",
+      transactions: "Started using Afropay for transactions: Yes\nPeak hours: Morning", owner_feedback: "Support from the clerks and the owner was rated “Good”.", problems: "No problems or challenges were reported.", follow_up: "No follow-up is needed.", rating: "4 out of 5",
     });
   });
   it("skips the training question when only the system was set up", async () => {
@@ -364,11 +364,15 @@ describe("links for the manager", () => {
   it("shares only approved reports and hides them again after a change", async () => {
     const id = await ready();
     await expect(createShare([id], w.admin)).rejects.toThrow(/Only approved/);
+    await expect(markShared([id], w.admin)).rejects.toThrow(/Only approved/);
     await approveReport(id, w.admin, 1);
     const token = tokenOf(await createShare([id], w.admin));
     expect((await openShare(token))![0]).toMatchObject({ id, current: true, content: { iroName: "Ayat IRO" } });
     expect(await count("report_shares", `token_hash = '${token}'`)).toBe(0); // the token itself is never stored
     expect(await count("report_deliveries")).toBe(0); // a link sends nothing
+    expect((await getReport(sql, id))!.status).toBe("approved"); // ...and only the admin says that it was sent
+    await markShared([id], w.admin);
+    expect((await getReport(sql, id))!.status).toBe("sent");
     const r = (await getReport(sql, id))!;
     await sql.begin((tx) => addVersion(tx, id, r.content!, "edit", w.admin));
     expect((await openShare(token))![0]!.current).toBe(false);

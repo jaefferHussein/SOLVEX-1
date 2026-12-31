@@ -17,7 +17,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext value={setToast}>
       {children}
-      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex justify-center">
+      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-20 z-50 lg:bottom-6 flex justify-center">
         {toast && (
           <div className={`pointer-events-auto flex max-w-lg items-start gap-3 rounded-lg px-4 py-3 font-medium text-white shadow-[0_8px_24px_oklch(0.27_0.03_220/0.28)] ${toast.bad ? "bg-bad" : "bg-ink"}`}>
             <span>{toast.text}</span>

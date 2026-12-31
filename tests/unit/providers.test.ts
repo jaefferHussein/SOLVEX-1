@@ -64,7 +64,7 @@ describe("Telegram", () => {
 
 describe("AI", () => {
   const input: NarrativeInput = {
-    date: "31 December 2026", visitType: "New IRO", iroName: "Cherkos IRO", location: "Cherkos", branchType: "IRO", preparedBy: "Temesgen", transactions: "Not provided", rating: "4 out of 5", clarifications: [],
+    date: "31 December 2026", visitType: "New IRO", iroName: "Cherkos IRO", location: "Cherkos", branchType: "IRO", preparedBy: "Temesgen", transactions: "Not provided", rating: "4 out of 5", answers: {}, clarifications: [],
     source: { activities: [["Activities", "Trained clerks"]], training: [["People trained", null]], owner_feedback: [["Feedback", null]], problems: [["Problems", "Slow internet"]], follow_up: [["Decision", null]] },
   };
   it("sends a structured request and removes invented text from empty sections", async () => {
@@ -75,8 +75,8 @@ describe("AI", () => {
       sent = JSON.parse(String(init.body));
       return reply(200, { id: "m", type: "message", role: "assistant", model: "x", stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(written) }], usage: { input_tokens: 1, output_tokens: 1 } });
     });
-    const { narrative, simulated } = await writeNarrative(input);
-    expect(simulated).toBe(false);
+    const { narrative, byAi } = await writeNarrative(input);
+    expect(byAi).toBe(true);
     expect(sent).toMatchObject({ output_config: { effort: "medium", format: { type: "json_schema" } } });
     expect(narrative).toEqual({ ...written, training: "Not provided", owner_feedback: "Not provided", follow_up: "Not provided" });
   });

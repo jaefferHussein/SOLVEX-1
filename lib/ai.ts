@@ -3,8 +3,9 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { isLive } from "./channels/config";
 import { PermanentError } from "./jobs";
+import { writeFromAnswers } from "./writer";
 
-// The only file that knows which AI provider is used.
+// The only file that knows which AI provider is used. AI is optional: without a key, writer.ts writes the report.
 
 const MODEL = process.env.AI_MODEL || "claude-opus-5-6";
 const NOT_PROVIDED = "Not provided";
@@ -14,7 +15,7 @@ export type Source = Record<"activities" | "training" | "owner_feedback" | "prob
 export const NARRATED = ["activities", "training", "owner_feedback", "problems", "follow_up"] as const;
 export type NarrativeInput = {
   date: string; visitType: string; iroName: string; location: string; branchType: string; preparedBy: string; transactions: string; rating: string;
-  source: Source; clarifications: { question: string; reply: string }[];
+  source: Source; /** Displayed answers by question. */ answers: Record<string, string | null>; clarifications: { question: string; reply: string }[];
 };
 const NarrativeSchema = z.object({
   summary: z.string(), activities: z.string(), training: z.string(), owner_feedback: z.string(), problems: z.string(), follow_up: z.string(),
@@ -35,16 +36,16 @@ Rules:
 
 const has = (facts: Fact[]) => facts.some(([, v]) => v);
 
-export async function writeNarrative(input: NarrativeInput): Promise<{ narrative: Narrative; simulated: boolean }> {
+export async function writeNarrative(input: NarrativeInput): Promise<{ narrative: Narrative; byAi: boolean }> {
   const live = isLive("ai");
-  const narrative = live ? await callClaude(input) : simulate(input);
+  const narrative = live ? await callClaude(input) : writeFromAnswers(input);
   // Do not trust the model with empty sections: no source means "Not provided".
   // A clarification may cover any section, so then the model decides.
   if (!input.clarifications.length) {
     for (const key of Object.keys(input.source) as (keyof Source)[]) if (!has(input.source[key])) narrative[key] = NOT_PROVIDED;
   }
   for (const key of Object.keys(narrative) as (keyof Narrative)[]) narrative[key] = narrative[key].trim() || NOT_PROVIDED;
-  return { narrative, simulated: !live };
+  return { narrative, byAi: live };
 }
 
 async function callClaude(input: NarrativeInput): Promise<Narrative> {
@@ -65,21 +66,6 @@ async function callClaude(input: NarrativeInput): Promise<Narrative> {
     }
     throw e;
   }
-}
-
-/** Used until an AI key exists. It rearranges the answers and never claims to be AI writing. */
-function simulate(i: NarrativeInput): Narrative {
-  const lines = (facts: Fact[]) => {
-    const given = facts.filter(([, v]) => v);
-    return given.map(([l, v]) => (given.length === 1 ? v : `${l}: ${v}`)).join("\n");
-  };
-  const s = i.source;
-  const first = (f: Fact[]) => f[0]![1];
-  return {
-    summary: `${i.preparedBy} visited ${i.iroName} (${i.location}) on ${i.date} for a ${i.visitType} visit.${first(s.activities) ? ` Activities: ${first(s.activities)}` : ""}`,
-    activities: lines(s.activities), training: lines(s.training), owner_feedback: lines(s.owner_feedback), problems: lines(s.problems),
-    follow_up: [lines(s.follow_up), ...i.clarifications.map((c) => `Clarification. ${c.question} ${c.reply}`)].filter(Boolean).join("\n"),
-  };
 }
 
 export async function testAi(): Promise<void> {

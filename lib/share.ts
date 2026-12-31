@@ -29,6 +29,16 @@ export async function createShare(reportIds: string[], adminId: string): Promise
   return `/share/${token}`;
 }
 
+/** The administrator says the manager has the link. Until then the reports stay on the to-do list. */
+export async function markShared(reportIds: string[], adminId: string) {
+  await sql.begin(async (tx) => {
+    const done = await tx<{ id: string }[]>`update reports set status = 'sent', sent_at = now(), error = null where id = any(${reportIds}::uuid[]) and status in ('approved', 'sending_failed') returning id`;
+    const [ok] = await tx<{ n: number }[]>`select count(*)::int as n from reports where id = any(${reportIds}::uuid[]) and status = 'sent'`;
+    if (ok!.n !== new Set(reportIds).size) throw new UserError("Only approved reports can be marked as sent.");
+    for (const r of done) await audit(tx, adminId, "mark_sent", "report", r.id, { by: "link" });
+  });
+}
+
 export async function revokeShare(shareId: string, adminId: string) {
   const [s] = await sql`update report_shares set revoked_at = now() where id = ${shareId} and revoked_at is null returning id`;
   if (!s) throw new UserError("This link is already turned off.");

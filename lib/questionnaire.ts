@@ -126,7 +126,7 @@ export async function submitSubmission(tx: Tx, ctx: Context) {
   }
   if (info!.pending?.length) {
     await notify(tx, {
-      kind: "ready_for_ai", title: "Submissions are ready for AI generation", body: `You can generate reports now, or wait for ${info!.pending.join(", ")}.`,
+      kind: "ready_for_ai", title: "Reports can be written now", body: `You can generate reports now, or wait for ${info!.pending.join(", ")}.`,
       href: `/assignments/${info!.assignment_id}`, key: `ready_ai:${info!.assignment_id}`,
     });
     await notify(tx, {

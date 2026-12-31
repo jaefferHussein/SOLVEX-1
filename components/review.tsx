@@ -7,10 +7,11 @@ import { SECTIONS, type Sections } from "@/lib/sections";
 import type { ReportStatus } from "@/lib/types";
 import { ActionButton, useAction } from "./client";
 import { IroFields, type IroValues } from "./iro-form";
-import { Note, Simulated } from "./ui";
+import { SectionBody } from "./report-body";
+import { Note } from "./ui";
 
-export function ReportEditor({ report, content, settled, simulated, edited }: {
-  report: { id: string; status: ReportStatus; version: number; error: string | null; hasPdf: boolean }; content: ReportContent | null; settled: boolean; simulated: boolean; edited: boolean;
+export function ReportEditor({ report, content, settled, edited }: {
+  report: { id: string; status: ReportStatus; version: number; error: string | null; hasPdf: boolean }; content: ReportContent | null; settled: boolean; edited: boolean;
 }) {
   const [draft, setDraft] = useState<Sections | null>(null);
   const { pending, run } = useAction();
@@ -26,7 +27,6 @@ export function ReportEditor({ report, content, settled, simulated, edited }: {
     <div className="panel">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
         <h2 className="mr-auto">Report</h2>
-        {simulated && <Simulated />}
         <a className="btn btn-small" href={pdf} target="_blank" rel="noreferrer">{approved ? "View PDF" : "Preview PDF"}</a>
         {approved && <a className="btn btn-small" href={`${pdf}?download`}>Download PDF</a>}
       </div>
@@ -38,7 +38,7 @@ export function ReportEditor({ report, content, settled, simulated, edited }: {
               <><label className="label" htmlFor={base + key}>{title}</label>
                 <textarea id={base + key} className="field" rows={Math.min(12, Math.max(2, Math.ceil(draft[key].length / 70) + draft[key].split("\n").length - 1))} value={draft[key]} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} /></>
             ) : (
-              <><h3>{title}</h3><p className={`max-w-[70ch] whitespace-pre-line ${content.sections[key] === "Not provided" ? "text-muted" : ""}`}>{content.sections[key]}</p></>
+              <><h3 className="text-brand">{title}</h3><SectionBody k={key} text={content.sections[key]!} /></>
             )}
           </div>
         ))}
@@ -52,9 +52,9 @@ export function ReportEditor({ report, content, settled, simulated, edited }: {
         ) : (
           <>
             {report.status === "ready" && <ActionButton className="btn btn-primary" disabled={!settled} action={approve.bind(null, report.id, report.version)}>Approve report</ActionButton>}
-            {approved && <Link className="btn btn-primary" href={`/reports/send?ids=${report.id}`}>{report.status === "sent" ? "Send or share again" : "Send to manager"}</Link>}
+            {approved && <Link className="btn btn-primary" href={`/reports/send?ids=${report.id}`}>{report.status === "sent" ? "Share again" : "Send to manager"}</Link>}
             <button className="btn" onClick={() => { if (!approved || confirm("Editing removes the approval. You must approve the report again. Continue?")) setDraft({ rating: "", ...content.sections }); }}>Edit</button>
-            <ActionButton action={regenerate.bind(null, report.id)} confirm={edited || approved ? "Write this report again from the answers? Your edits and approval will be replaced. The old version stays in the history." : undefined}>Regenerate</ActionButton>
+            <ActionButton action={regenerate.bind(null, report.id)} confirm={edited || approved ? "Write this report again from the answers? Your edits and approval will be replaced. The old version stays in the history." : undefined}>Write again</ActionButton>
             {report.status === "ready" && !settled && <p className="w-full text-wait">Confirm the IRO above before you approve.</p>}
           </>
         )}

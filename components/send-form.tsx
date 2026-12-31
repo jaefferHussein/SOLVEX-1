@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { sendReports, shareReports, stopShare } from "@/app/actions";
+import { markSent, sendReports, shareReports, stopShare } from "@/app/actions";
 import { dateTime } from "@/lib/time";
 import { ActionButton, useAction } from "./client";
 
@@ -15,7 +15,7 @@ export function SendForm({ ids, repeat, name }: { ids: string[]; repeat: boolean
 }
 
 /** A private address the administrator gives to the manager by hand. */
-export function ShareLink({ ids, days, active }: { ids: string[]; days: number; active: { id: string; created_at: Date; expires_at: Date; last_opened_at: Date | null; reports: number }[] }) {
+export function ShareLink({ ids, names, done, days, active }: { ids: string[]; names: string[]; done: boolean; days: number; active: { id: string; created_at: Date; expires_at: Date; last_opened_at: Date | null; reports: number }[] }) {
   const [link, setLink] = useState<{ url: string; copied: boolean } | null>(null);
   const { pending, run } = useAction();
   const copy = async (url: string) => {
@@ -27,7 +27,8 @@ export function ShareLink({ ids, days, active }: { ids: string[]; days: number; 
     <section className="panel mb-8 p-5">
       <h2>Link for your manager</h2>
       <p className="mt-1 mb-4 max-w-prose text-muted">Your manager opens the link and reads {ids.length === 1 ? "this report" : `these ${ids.length} reports`}, without a login. Anyone who has the link can open it. It works for {days} days.</p>
-      <button className="btn btn-primary" disabled={pending} onClick={() => run(() => shareReports(ids), (r) => copy(location.origin + r.data!))}>{pending ? "Working…" : link ? "Create another link" : "Create link"}</button>
+      <ul className="mb-4 list-disc space-y-0.5 pl-5">{names.map((n) => <li key={n}>{n}</li>)}</ul>
+      <button className={`btn ${link ? "" : "btn-primary"}`} disabled={pending} onClick={() => run(() => shareReports(ids), (r) => copy(location.origin + r.data!))}>{pending ? "Working…" : link ? "Create another link" : "Create link"}</button>
       {link && (
         <div className="mt-4 rounded-lg bg-brand-soft px-4 py-3">
           <p className="font-medium">{link.copied ? "Link copied. Paste it in a message to your manager." : "Copy this link and send it to your manager."}</p>
@@ -37,6 +38,12 @@ export function ShareLink({ ids, days, active }: { ids: string[]; days: number; 
             <a className="btn btn-small" href={link.url} target="_blank" rel="noreferrer">Open it</a>
             <a className="btn btn-small" href={`https://t.me/share/url?url=${encodeURIComponent(link.url)}`} target="_blank" rel="noreferrer">Share in Telegram</a>
           </div>
+        </div>
+      )}
+      {(link || active.length > 0) && !done && (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <ActionButton className={`btn ${link ? "btn-primary" : ""}`} action={markSent.bind(null, ids)} goTo="/reports">I sent the link to my manager</ActionButton>
+          <span className="hint">Press this after you send it, so the report leaves your to-do list.</span>
         </div>
       )}
       {active.length > 0 && (
