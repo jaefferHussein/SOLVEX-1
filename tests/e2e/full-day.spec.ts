@@ -18,7 +18,7 @@ test.beforeAll(async () => {
 test.afterAll(() => sql.end());
 
 const ANSWERS: Record<string, string> = {
-  "Who is the owner": "Ato Bekele", "How many service points": "2", "How many clerks": "4", "What work did you complete": "System setup and clerk training",
+  "Who is the owner": "Ato Bekele", "How many service points and clerks": "2 service points and 4 clerks", "What work did you complete": "System setup and clerk training",
   "How did the training go": "The clerks can use it alone", "Have the clerks started": "Yes", "peak hours": "I don't know", "What problems": "Internet is slow",
   "How cooperative": "Very cooperative", "Is a follow-up": "No", "How would you rate": "4 - Very good",
 };

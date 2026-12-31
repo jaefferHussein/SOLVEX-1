@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { json, sql, type Db, type Tx } from "./db";
-import { displayAnswer, toMap, visibleQuestions, type Answer, type Question } from "./engine";
+import { displayAnswer, pointsAndClerks, toMap, visibleQuestions, type Answer, type Question } from "./engine";
 import { NARRATED, writeNarrative, type Source } from "./ai";
 import { notify } from "./notify";
 import { isNone } from "./questionnaire";
@@ -51,6 +51,13 @@ export function effectiveAnswers(s: SubmissionData) {
   const map = toMap(s.original);
   for (const c of s.corrections) map.set(c.question_key, { question_key: c.question_key, raw: String(c.value), value: c.value, is_unknown: c.value === null });
   return map;
+}
+
+/** Two table rows when both numbers are clear, otherwise the answer as typed. */
+function outletCounts(answer: string | null, asked: boolean) {
+  if (!asked) return [];
+  const n = pointsAndClerks(answer);
+  return n ? [`Service points: ${n.points}`, `Clerks: ${n.clerks}`] : [`Service points and clerks: ${answer?.replace(/\s*\n\s*/g, ", ") ?? NOT_PROVIDED}`];
 }
 
 const ASKED_FOR: Record<keyof Source, string[]> = {
@@ -104,6 +111,7 @@ export function buildFacts(s: SubmissionData) {
     outlet: [
       (asked("branch_type") || s.iro_type) && `Type: ${branchType}`,
       `${s.visit_type === "new_iro" || !asked("earlier_problems") ? "Owner" : "Person met"}: ${or(get("owner_name"))}`,
+      ...outletCounts(get("points_and_clerks"), asked("points_and_clerks")),
       asked("service_points") && `Service points: ${or(get("service_points"))}`, asked("clerks") && `Clerks: ${or(get("clerks"))}`,
     ].filter(Boolean).join("\n"),
     transactions, rating, source, answers: Object.fromEntries(s.questions.map((q) => [q.key, get(q.key)])),

@@ -30,7 +30,7 @@ test("an older database is updated with one button", async ({ page }) => {
   await expect(page.getByText("One update is waiting")).toBeVisible();
   await page.getByRole("button", { name: "Update now" }).click();
   await expect(page.getByText("One update is waiting")).toHaveCount(0);
-  expect((await sql`select count(*)::int as n from questions q join questionnaire_templates t on t.id = q.template_id where t.is_active`)[0]!.n).toBe(25);
+  expect((await sql`select count(*)::int as n from questions q join questionnaire_templates t on t.id = q.template_id where t.is_active`)[0]!.n).toBe(24);
   await page.goto("/settings/questions");
   await expect(page.getByText("What are the IRO's peak hours? Select an option, or type your own answer.")).toBeVisible();
 });
@@ -69,7 +69,7 @@ test("WhatsApp is hidden everywhere and Telegram still works", async ({ page }) 
   const chat = page.getByTestId("chat");
   const last = chat.locator("div.items-start p").last();
   await chat.getByRole("button", { name: "Start" }).last().click();
-  for (const [q, a] of [["name of the IRO", "Ayat IRO"], ["Who is the owner", "Ato Bekele"], ["located", "Ayat"], ["service points", "2"], ["clerks work", "4"], ["complete today", "System setup only"],
+  for (const [q, a] of [["name of the IRO", "Ayat IRO"], ["Who is the owner", "Ato Bekele"], ["located", "Ayat"], ["service points and clerks", "2 and 4"], ["complete today", "System setup only"],
     ["started processing", "No"], ["peak hours", "Evening"], ["problems", "None"], ["cooperative", "Cooperative"], ["follow-up visit required", "Yes"], ["rate this visit", "5"]] as const) {
     await expect(last).toContainText(q);
     await page.getByLabel("Message", { exact: true }).fill(a);

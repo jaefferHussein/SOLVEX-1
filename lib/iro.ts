@@ -1,3 +1,4 @@
+import { pointsAndClerks } from "./engine";
 import { json, type Db, type Tx } from "./db";
 import { matchIro, normalize, type KnownIro, type MatchResult } from "./matching";
 import { notify } from "./notify";
@@ -11,6 +12,8 @@ const val = (ctx: Context, key: string) => {
 };
 const str = (ctx: Context, key: string) => (val(ctx, key) === null ? null : String(val(ctx, key)));
 const num = (ctx: Context, key: string) => (val(ctx, key) === null ? null : Number(val(ctx, key)));
+
+const counts = (ctx: Context) => pointsAndClerks(str(ctx, "points_and_clerks")) ?? { points: num(ctx, "service_points"), clerks: num(ctx, "clerks") };
 
 export async function knownIros(db: Db): Promise<KnownIro[]> {
   return db<KnownIro[]>`select i.id, i.name, i.location, i.branch_type, coalesce(array_agg(a.alias) filter (where a.id is not null), '{}') as aliases
@@ -48,7 +51,7 @@ export async function identifyIro(tx: Tx, ctx: Context): Promise<string | null> 
   if (result.kind === "new") {
     const [iro] = await tx<{ id: string; name: string }[]>`
       insert into iros (name, location, branch_type, owner_name, service_points, clerks)
-      values (${str(ctx, "iro_name")!}, ${str(ctx, "iro_location") ?? ""}, ${str(ctx, "branch_type")}, ${str(ctx, "owner_name")}, ${num(ctx, "service_points")}, ${num(ctx, "clerks")})
+      values (${str(ctx, "iro_name")!}, ${str(ctx, "iro_location") ?? ""}, ${str(ctx, "branch_type")}, ${str(ctx, "owner_name")}, ${counts(ctx).points}, ${counts(ctx).clerks})
       returning id, name`;
     await linkSubmission(tx, ctx.submissionId, iro!.id, "unconfirmed", "New place. Please confirm that the name and location are correct.");
     await flag(`Confirm a new IRO: ${iro!.name}`, `Reported by ${who!.full_name}.`);
@@ -62,8 +65,8 @@ export async function identifyIro(tx: Tx, ctx: Context): Promise<string | null> 
   );
   if (seenBefore) await flag(`${iro!.name} is not new`, `${who!.full_name} reported it as a new IRO, but it is already in your list.`);
   // Keep the outlet card current with what was just seen on site.
-  await tx`update iros set owner_name = coalesce(${who!.visit_type === "new_iro" ? str(ctx, "owner_name") : null}, owner_name), service_points = coalesce(${num(ctx, "service_points")}, service_points),
-    clerks = coalesce(${num(ctx, "clerks")}, clerks) where id = ${iro!.id}`;
+  await tx`update iros set owner_name = coalesce(${who!.visit_type === "new_iro" ? str(ctx, "owner_name") : null}, owner_name), service_points = coalesce(${counts(ctx).points}, service_points),
+    clerks = coalesce(${counts(ctx).clerks}, clerks) where id = ${iro!.id}`;
   return iro!.name;
 }
 

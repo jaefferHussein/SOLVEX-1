@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { missingRequired, nextQuestion, parseAnswer, toMap, visibleQuestions, type Question } from "@/lib/engine";
+import { missingRequired, nextQuestion, pointsAndClerks, parseAnswer, toMap, visibleQuestions, type Question } from "@/lib/engine";
 
 const q = (key: string, kind: Question["kind"], extra: Partial<Question> = {}): Question => ({
   key, kind, position: 1, prompt: key, options: null, required: false, show_if: null, ...extra,
@@ -57,3 +57,7 @@ describe("text with suggested answers", () => {
     expect(nextQuestion(qs, toMap([ans("did", "Both")]), false)?.key).toBe("training");
   });
 });
+
+it.each([["2 service points and 4 clerks", 2, 4], ["4 clerks, 2 service points", 2, 4], ["2 and 4", 2, 4], ["two points and four clerks", 2, 4], ["2, 4", 2, 4]])("reads counts from %s", (t, points, clerks) =>
+  expect(pointsAndClerks(t)).toEqual({ points, clerks }));
+it.each(["3", "many", "2 counters and 4 people", "1 2 3"])("does not guess counts from %s", (t) => expect(pointsAndClerks(t)).toBeNull());

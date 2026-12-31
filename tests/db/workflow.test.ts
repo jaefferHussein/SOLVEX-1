@@ -74,6 +74,7 @@ describe("Test B: two of three submit", () => {
 
 describe("Test C: other cases", () => {
   it("links two spellings of one place to one IRO and one field visit, with two reports", async () => {
+    await useVersion(3);
     await assign(w, [w.temesgen.id, w.meron.id]);
     await runJobs();
     await complete(w.temesgen, NEW_IRO("Cherkos IRO", "Cherkos", { service_points: "3" }));
@@ -330,7 +331,7 @@ describe("new IRO questions", () => {
       const b = buttons.find((x) => x.label.toLowerCase() === a[s!.current_key]!.toLowerCase());
       await send(w.meron, b ? { action: b.id, text: b.label } : { text: a[s!.current_key] });
     }
-    expect(seen).toEqual(["iro_name", "owner_name", "iro_location", "service_points", "clerks", "activities", "training_result", "afropay_in_use", "peak_hours", "problems", "support_rating", "follow_up_needed", "rating"]);
+    expect(seen).toEqual(["iro_name", "owner_name", "iro_location", "points_and_clerks", "activities", "training_result", "afropay_in_use", "peak_hours", "problems", "support_rating", "follow_up_needed", "rating"]);
     await tap(w.meron, "Submit");
     await tap(w.meron, "No");
     await runJobs();
@@ -371,6 +372,19 @@ describe("version 2 questions", () => {
     await runJobs();
     const [v] = await sql`select content from report_versions`;
     expect(v!.content.sections).toMatchObject({ activities: "We set up the system. We did not train the clerks on this visit.", training: "There was no training on this visit.", owner_feedback: "We rated the support from the clerks and the owner “Good”.", rating: "4 out of 5" });
+  });
+});
+
+describe("service points and clerks in one question", () => {
+  it("fills both numbers, and keeps an unclear answer as typed", async () => {
+    await assign(w, [w.temesgen.id, w.meron.id]);
+    await runJobs();
+    await complete(w.temesgen, NEW_IRO("Ayat IRO", "Ayat", { points_and_clerks: "3 and 5" }));
+    await complete(w.meron, NEW_IRO("Bole IRO", "Bole", { points_and_clerks: "3" }));
+    await runJobs();
+    expect((await sql`select service_points, clerks from iros order by name`).map((i) => [i.service_points, i.clerks])).toEqual([[3, 5], [null, null]]);
+    const outlets = (await sql`select content->'sections'->>'outlet' as o from report_versions order by content->>'iroName'`).map((r) => r.o);
+    expect(outlets).toEqual(["Owner: Ato Bekele\nService points: 3\nClerks: 5", "Owner: Ato Bekele\nService points and clerks: 3"]);
   });
 });
 
@@ -424,8 +438,9 @@ describe("one-press setup", () => {
     expect(await needsUpdate()).toBe(true);
     await runUpdate(w.admin);
     await runUpdate(w.admin);
+    expect((await sql`select q.position, q.key from questions q join questionnaire_templates t on t.id = q.template_id where t.is_active and t.visit_type = 'new_iro' order by 1`).map((q) => q.position)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     expect(await needsUpdate()).toBe(false);
-    expect((await sql`select visit_type, version, is_active from questionnaire_templates order by 1, 2`).map((t) => [t.visit_type, t.version, t.is_active])).toEqual([["new_iro", 1, false], ["new_iro", 2, false], ["new_iro", 3, true], ["follow_up", 1, false], ["follow_up", 2, false], ["follow_up", 3, true]]);
+    expect((await sql`select visit_type, version, is_active from questionnaire_templates order by 1, 2`).map((t) => [t.visit_type, t.version, t.is_active])).toEqual([["new_iro", 1, false], ["new_iro", 2, false], ["new_iro", 3, false], ["new_iro", 4, true], ["follow_up", 1, false], ["follow_up", 2, false], ["follow_up", 3, true]]);
   });
   it("turns on automatic retries once, with the secret from the server", async () => {
     process.env.CRON_SECRET = "it's-secret";

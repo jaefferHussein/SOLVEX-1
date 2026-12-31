@@ -55,7 +55,7 @@ export function OwnReportForm({ amId, questions, initial, preset }: { amId: stri
                 ) : q.kind === "number" ? (
                   <input className="field max-w-48" inputMode="decimal" aria-label={q.prompt} aria-invalid={!!bad} value={texts[q.key] ?? ""} onChange={(e) => setTexts({ ...texts, [q.key]: e.target.value })} onBlur={(e) => save(q, e.target.value)} />
                 ) : (
-                  <textarea className="field" rows={["iro_name", "iro_location", "owner_name"].includes(q.key) ? 1 : 3} aria-label={q.prompt} aria-invalid={!!bad} value={texts[q.key] ?? ""} onChange={(e) => setTexts({ ...texts, [q.key]: e.target.value })} onBlur={(e) => save(q, e.target.value)} />
+                  <textarea className="field" rows={["iro_name", "iro_location", "owner_name", "points_and_clerks"].includes(q.key) ? 1 : 3} aria-label={q.prompt} aria-invalid={!!bad} value={texts[q.key] ?? ""} onChange={(e) => setTexts({ ...texts, [q.key]: e.target.value })} onBlur={(e) => save(q, e.target.value)} />
                 )}
                 <div className="mt-1.5 flex min-h-6 items-center justify-between gap-3 text-sm">
                   <label className="flex items-center gap-2 text-muted"><input type="checkbox" checked={!!a?.is_unknown} onChange={(e) => { if (e.target.checked) { setTexts({ ...texts, [q.key]: "" }); save(q, null); } }} />I don’t know</label>

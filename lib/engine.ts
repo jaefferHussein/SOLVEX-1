@@ -123,6 +123,17 @@ export function clip(s: string, n: number) {
   return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s;
 }
 
+/** Reads "2 service points and 4 clerks". Two bare numbers follow the order of the question. Null when it is not clear. */
+export function pointsAndClerks(text: string | null): { points: number; clerks: number } | null {
+  if (!text) return null;
+  const words = text.toLowerCase().replace(/[a-z]+/g, (w) => (w !== "no" && w !== "none" && WORDS[w] !== undefined ? String(WORDS[w]) : w));
+  const numbers = words.match(/\d+/g) ?? [];
+  if (numbers.length !== 2) return null;
+  const points = words.match(/(\d+)\s*(?:service\s*)?points?/)?.[1], clerks = words.match(/(\d+)\s*clerks?/)?.[1];
+  if (points && clerks) return { points: Number(points), clerks: Number(clerks) };
+  return /[a-z]/.test(words.replace(/\b(and|or)\b/g, "")) ? null : { points: Number(numbers[0]), clerks: Number(numbers[1]) };
+}
+
 /** Required questions the person could not answer. */
 export function missingRequired(questions: Question[], answers: AnswerMap, preset: boolean) {
   return visibleQuestions(questions, answers, preset).filter((q) => q.required && (answers.get(q.key)?.is_unknown ?? true));
