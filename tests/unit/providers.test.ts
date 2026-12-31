@@ -64,7 +64,7 @@ describe("Telegram", () => {
 
 describe("AI", () => {
   const input: NarrativeInput = {
-    date: "31 December 2026", visitType: "New IRO", iroName: "Cherkos IRO", location: "Cherkos", branchType: "IRO", preparedBy: "Temesgen", transactions: "Not provided", clarifications: [],
+    date: "31 December 2026", visitType: "New IRO", iroName: "Cherkos IRO", location: "Cherkos", branchType: "IRO", preparedBy: "Temesgen", transactions: "Not provided", rating: "4 out of 5", clarifications: [],
     source: { activities: [["Activities", "Trained clerks"]], training: [["People trained", null]], owner_feedback: [["Feedback", null]], problems: [["Problems", "Slow internet"]], follow_up: [["Decision", null]] },
   };
   it("sends a structured request and removes invented text from empty sections", async () => {

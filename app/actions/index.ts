@@ -15,6 +15,7 @@ import { queueMessage, setIntegration } from "@/lib/messages";
 import { audit, clearNotification } from "@/lib/notify";
 import { finishMember, loadContext, lockMember, saveAnswer, startSubmission, submitSubmission } from "@/lib/questionnaire";
 import { addVersion, getReport, notifyAwaiting, refreshHeaders, SectionsSchema } from "@/lib/report";
+import { createShare, revokeShare } from "@/lib/share";
 import { UserError, type AssignmentMember } from "@/lib/types";
 import type { Tx } from "@/lib/db";
 
@@ -318,6 +319,14 @@ export async function sendReports(reportIds: string[], allowRepeat: boolean): Pr
     await sql.begin(async (tx) => { for (const r of [...new Set(ids)].sort()) await queueDelivery(tx, r, admin.id, manager, allowRepeat); });
     return { message: `${ids.length} report${ids.length === 1 ? "" : "s"} on the way to ${manager.name}.` };
   });
+}
+
+/** Makes a private link for the manager. Nothing is sent: the administrator passes the link on. */
+export async function shareReports(reportIds: string[]): Promise<ActionResult> {
+  return adminAction(async (admin) => ({ data: await createShare(parse(z.array(id).min(1, "Select at least one report.").max(50), reportIds), admin.id) }));
+}
+export async function stopShare(shareId: string): Promise<ActionResult> {
+  return adminAction(async (admin) => { await revokeShare(parse(id, shareId), admin.id); return { message: "The link is turned off." }; });
 }
 
 // ---- Notifications ----------------------------------------------------------------

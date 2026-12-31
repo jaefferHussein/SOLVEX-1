@@ -40,3 +40,16 @@ describe("flow", () => {
     expect(missingRequired(qs, toMap([ans("made", false), ans("iro", null, true)]), false).map((x) => x.key)).toEqual(["iro"]);
   });
 });
+
+describe("text with suggested answers", () => {
+  const p = q("problems", "text", { options: [{ value: "None", label: "None" }] });
+  it("accepts the button and any typed text", () => {
+    expect(parseAnswer(p, "none")).toMatchObject({ value: "None" });
+    expect(parseAnswer(p, "The internet is slow")).toMatchObject({ value: "The internet is slow" });
+  });
+  it("can hide a question for one particular answer", () => {
+    const qs = [q("did", "text", { position: 1 }), q("training", "text", { position: 2, show_if: { any: [{ key: "did", not: "Setup only" }] } })];
+    expect(nextQuestion(qs, toMap([ans("did", "Setup only")]), false)).toBeNull();
+    expect(nextQuestion(qs, toMap([ans("did", "Both")]), false)?.key).toBe("training");
+  });
+});

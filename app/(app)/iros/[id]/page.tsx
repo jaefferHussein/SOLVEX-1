@@ -29,7 +29,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <div className="space-y-6">
           <dl className="panel grid grid-cols-2 gap-4 p-5 sm:grid-cols-3">
             {[["Service points", i.service_points ?? "Not known"], ["Clerks", i.clerks ?? "Not known"], ["Owner", i.owner_name ?? "Not known"]].map(([l, v]) => <div key={l}><dt className="hint">{l}</dt><dd className="font-semibold">{v}</dd></div>)}
-            <div className="col-span-full"><dt className="hint">Open problems</dt><dd className={problems ? "font-medium text-wait" : ""}>{problems ?? "None reported"}</dd></div>
+            <div className="col-span-full"><dt className="hint">Last reported problem</dt><dd className={problems ? "font-medium text-wait" : ""}>{problems ?? "None reported"}</dd></div>
             {aliases.length > 0 && <div className="col-span-full"><dt className="hint">Also known as</dt><dd>{aliases.map((a) => a.alias).join(", ")}</dd></div>}
           </dl>
           <section><h2 className="mb-3">Visits and reports</h2>

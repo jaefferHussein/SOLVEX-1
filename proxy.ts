@@ -18,4 +18,4 @@ export async function proxy(request: NextRequest) {
   if (!data.user && request.nextUrl.pathname !== "/login") return NextResponse.redirect(new URL("/login", request.url));
   return response;
 }
-export const config = { matcher: ["/((?!api/webhooks|api/worker|_next/static|_next/image|favicon.ico|icon.svg).*)"] };
+export const config = { matcher: ["/((?!api/webhooks|api/worker|share/|_next/static|_next/image|favicon.ico|icon.svg).*)"] };

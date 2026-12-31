@@ -20,17 +20,20 @@ export default async function Page({ params }: { params: Promise<{ date: string 
     const a = effectiveAnswers(d);
     const n = (k: string) => Number(a.get(k)?.value ?? 0);
     const problems = a.get("problems")?.value as string | null | undefined;
-    return { ...s, d, trained: n("people_trained"), tx: n("transactions_count"), birr: n("transactions_total"), problems: problems && !isNone(problems) ? problems : null };
+    return { ...s, d, trained: n("people_trained"), tx: n("transactions_count"), birr: n("transactions_total"), problems: problems && !isNone(problems) ? problems : null, counted: d.questions.some((q) => q.key === "people_trained"),
+      inUse: a.get("afropay_in_use")?.value as boolean | null | undefined, rating: Number(a.get("rating")?.value ?? 0) };
   }));
   const sum = (k: "trained" | "tx" | "birr") => rows.reduce((t, r) => t + r[k], 0).toLocaleString("en-US");
-  const shared = rows.length !== new Set(rows.map((r) => r.field_visit_id ?? r.id)).size;
+  const counted = rows.some((r) => r.counted), rated = rows.filter((r) => r.rating);
+  const shared = counted && rows.length !== new Set(rows.map((r) => r.field_visit_id ?? r.id)).size;
   return (
     <>
       <PageHead title={`Day overview, ${longDate(date)}`} sub="For you only. It is never sent and does not replace the individual reports." back={{ href: "/reports", label: "All reports" }} />
       {!rows.length ? <Empty title="No submitted reports on this day" /> : (
         <>
           <dl className="panel mb-3 flex flex-wrap gap-x-10 gap-y-4 px-6 py-4">
-            {[["People reporting", new Set(rows.map((r) => r.d.full_name)).size], ["Locations", new Set(rows.map((r) => r.field_visit_id ?? r.id)).size], ["People trained", sum("trained")], ["Transactions", sum("tx")], ["Total birr", sum("birr")]].map(([l, v]) => (
+            {[["People reporting", new Set(rows.map((r) => r.d.full_name)).size], ["Locations", new Set(rows.map((r) => r.field_visit_id ?? r.id)).size], ...(counted ? [["People trained", sum("trained")], ["Transactions", sum("tx")], ["Total birr", sum("birr")]] : []),
+              ...(rated.length ? [["Average rating", `${(rated.reduce((t, r) => t + r.rating, 0) / rated.length).toFixed(1)} of 5`]] : [])].map(([l, v]) => (
               <div key={l}><dt className="hint">{l}</dt><dd className="text-lg font-bold">{v}</dd></div>
             ))}
           </dl>
@@ -42,7 +45,8 @@ export default async function Page({ params }: { params: Promise<{ date: string 
                   <Link className="link" href={`/submissions/${r.id}`}>{r.d.full_name}: {r.d.iro_name ?? "IRO not confirmed"}</Link>
                   <span className="text-muted">{r.d.iro_location}</span><span className="text-muted">{VISIT_LABEL[r.d.visit_type]}</span>{r.status && <ReportBadge status={r.status} />}
                 </div>
-                <p className="mt-1">Trained {r.trained}. Transactions {r.tx}{r.birr ? `, ${r.birr.toLocaleString("en-US")} birr` : ""}.</p>
+                <p className="mt-1">{r.counted ? `Trained ${r.trained}. Transactions ${r.tx}${r.birr ? `, ${r.birr.toLocaleString("en-US")} birr` : ""}.`
+                  : [typeof r.inUse === "boolean" && `Using Afropay: ${r.inUse ? "Yes" : "No"}.`, r.rating > 0 && `Rating ${r.rating} of 5.`].filter(Boolean).join(" ")}</p>
                 <p className={r.problems ? "text-wait" : "text-muted"}>{r.problems ? `Problems: ${r.problems}` : "No problems reported."}</p>
               </li>
             ))}

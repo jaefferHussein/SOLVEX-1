@@ -11,8 +11,9 @@ const NOT_PROVIDED = "Not provided";
 
 type Fact = [label: string, value: string | null];
 export type Source = Record<"activities" | "training" | "owner_feedback" | "problems" | "follow_up", Fact[]>;
+export const NARRATED = ["activities", "training", "owner_feedback", "problems", "follow_up"] as const;
 export type NarrativeInput = {
-  date: string; visitType: string; iroName: string; location: string; branchType: string; preparedBy: string; transactions: string;
+  date: string; visitType: string; iroName: string; location: string; branchType: string; preparedBy: string; transactions: string; rating: string;
   source: Source; clarifications: { question: string; reply: string }[];
 };
 const NarrativeSchema = z.object({

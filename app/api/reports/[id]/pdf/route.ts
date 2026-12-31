@@ -1,6 +1,7 @@
 import { getAdmin } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { renderReportPdf } from "@/lib/pdf";
+import { pdfResponse } from "@/lib/pdf-response";
 import { fileName, getReport } from "@/lib/report";
 import { loadPdf } from "@/lib/supabase-admin";
 
@@ -14,10 +15,5 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const pdf = r.pdf_path ? await loadPdf(r.pdf_path) : await renderReportPdf(r.content, { draft: true });
   const name = (r.pdf_path ? "" : "DRAFT_") + fileName(r.content);
   const mode = new URL(req.url).searchParams.has("download") ? "attachment" : "inline";
-  return new Response(new Uint8Array(pdf), {
-    headers: {
-      "content-type": "application/pdf", "cache-control": "private, no-store",
-      "content-disposition": `${mode}; filename="${name.replace(/[^\x20-\x7e]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name)}`,
-    },
-  });
+  return pdfResponse(pdf, name, mode);
 }

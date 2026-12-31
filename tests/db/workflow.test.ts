@@ -1,10 +1,11 @@
 import crypto from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { answerAll, assign, complete, completeInternal, count, lastOut, NEW_IRO, reset, runJobs, send, sql, tap, type World } from "./helpers";
+import { answerAll, assign, complete, completeInternal, count, lastOut, NEW_IRO, OLD_NEW_IRO, reset, runJobs, send, sql, tap, useVersion, type World } from "./helpers";
 import { approveReport, queueDelivery } from "@/lib/deliver";
 import { excuse, markFinished, remind, remindAll } from "@/lib/assignments";
 import { applyStatus, messageFailed } from "@/lib/messages";
 import { addVersion, getReport } from "@/lib/report";
+import { activeShares, createShare, openShare, revokeShare } from "@/lib/share";
 import { loadPdf } from "@/lib/supabase-admin";
 
 let w: World;
@@ -22,7 +23,7 @@ describe("Test A: full day", () => {
     expect(await statuses(a)).toEqual({ Jaeffer: "not_sent", Temesgen: "sent", Meron: "sent" });
     expect(await count("messages", "direction = 'out'")).toBe(2); // nothing is sent to Jaeffer
 
-    await completeInternal(w.jaeffer, NEW_IRO("DHL HQ", "Gerji", { branch_type: "DHL Headquarters" }));
+    await completeInternal(w.jaeffer, NEW_IRO("DHL HQ", "Gerji"));
     await complete(w.temesgen, NEW_IRO("Cherkos IRO", "Cherkos"));
     expect(await count("notifications", "kind = 'all_complete'")).toBe(0);
     await complete(w.meron, NEW_IRO("Ayat IRO", "Ayat"));
@@ -141,13 +142,14 @@ describe("Test C: other cases", () => {
     await tap(w.temesgen, "Start");
     await send(w.temesgen, { text: "Cherkos IRO" });
     await tap(tg, "Start"); // continues in the other app, at the second question
-    expect((await lastOut(tg)).body).toMatch(/Where is it located/);
-    await send(tg, { text: "Cherkos" });
+    expect((await lastOut(tg)).body).toMatch(/owner's name/);
+    await send(tg, { text: "Ato Bekele" });
     await complete(tg, NEW_IRO("x", "x"));
     expect(await count("submissions")).toBe(1);
   });
 
   it("ignores a repeated webhook and an old button", async () => {
+    await useVersion(1);
     await assign(w, [w.meron.id]);
     await runJobs();
     await tap(w.meron, "Start");
@@ -215,10 +217,11 @@ describe("Test C: other cases", () => {
     await expect(sql`update reports set status = 'approved' where id = ${id}`).rejects.toThrow(/check constraint/);
   });
 
-  it("writes Not provided, flags missing answers and keeps originals frozen", async () => {
+  it("old questions: writes Not provided, flags missing answers and keeps originals frozen", async () => {
+    await useVersion(1);
     await assign(w, [w.meron.id]);
     await runJobs();
-    const { owner_feedback: _, problems: __, ...rest } = NEW_IRO("Ayat IRO", "Ayat");
+    const { owner_feedback: _, problems: __, ...rest } = OLD_NEW_IRO("Ayat IRO", "Ayat");
     await complete(w.meron, rest);
     await runJobs();
     const [v] = await sql`select content from report_versions`;
@@ -252,9 +255,10 @@ describe("Test C: other cases", () => {
   });
 
   it("changes one answer from the summary and asks questions that now apply", async () => {
+    await useVersion(1);
     await assign(w, [w.meron.id]);
     await runJobs();
-    await answerAll(w.meron, NEW_IRO("Ayat IRO", "Ayat", { transactions_made: "no" }));
+    await answerAll(w.meron, OLD_NEW_IRO("Ayat IRO", "Ayat", { transactions_made: "no" }));
     await send(w.meron, { text: "11" });
     await tap(w.meron, "Yes");
     expect((await lastOut(w.meron)).body).toMatch(/How many transactions/);
@@ -268,7 +272,7 @@ describe("Test C: other cases", () => {
     expect((await sql`select value from answers where question_key = 'transactions_count'`)[0]!.value).toBe(8);
   });
 
-  it("follow-up: confirms the chosen IRO and shows open problems", async () => {
+  it("follow-up: confirms the chosen IRO, accepts typed text and writes the report", async () => {
     await assign(w, [w.temesgen.id]);
     await runJobs();
     await complete(w.temesgen, NEW_IRO("Cherkos IRO", "Cherkos"));
@@ -278,10 +282,17 @@ describe("Test C: other cases", () => {
     await tap(w.meron, "Start");
     expect((await lastOut(w.meron)).body).toBe("Were you at Cherkos IRO, Cherkos?");
     await tap(w.meron, "Yes");
-    expect((await lastOut(w.meron)).body).toBe("Who did you meet?");
-    for (const t of ["Sara", "2", "4", "Retrained two clerks", "2"]) await send(w.meron, { text: t });
-    expect((await lastOut(w.meron)).body).toMatch(/earlier problems solved\?\nLast reported: “Internet is slow”/);
-    await complete(w.meron, { problems: "none", follow_up_needed: "no" });
+    expect((await lastOut(w.meron)).body).toBe("What is the owner's name?"); // name and location are known
+    await send(w.meron, { text: "Sara" });
+    expect((await lastOut(w.meron)).buttons.map((b) => b.label)).toEqual(["Yes", "No", "I don't know", "Back"]);
+    await send(w.meron, { text: "Retrained two clerks" }); // typed text instead of a button
+    await complete(w.meron, { understanding: "Good", has_problems: "yes", problems: "Refunds", afropay_usage: "Better", follow_up_needed: "yes", follow_up_detail: "Check refunds", rating: "3" });
+    await runJobs();
+    const [v] = await sql`select v.content from report_versions v join reports r on r.id = v.report_id join submissions s on s.id = r.submission_id join assignment_members am on am.id = s.assignment_member_id where am.member_id = ${w.meron.id}`;
+    expect(v!.content.sections).toMatchObject({
+      outlet: "Owner: Sara", activities: "Retrained two clerks", training: "Understanding of the system: Good", transactions: "How they use Afropay: Better", owner_feedback: "",
+      problems: "Refunds", follow_up: "Decision: A follow-up visit is needed.\nDetails: Check refunds", rating: "3 out of 5",
+    });
     expect(await count("submissions", `iro_id = '${iro}'`)).toBe(2);
     expect(await count("iros")).toBe(1);
   });
@@ -300,6 +311,80 @@ describe("Test C: other cases", () => {
     await messageFailed((await sql`select id from messages where channel = 'whatsapp'`)[0]!.id, "blocked");
     expect((await statuses(a)).Temesgen).toBe("sent");
     expect(await count("notifications", "kind = 'failed_whatsapp'")).toBe(1);
+  });
+});
+
+describe("new IRO questions", () => {
+  it("asks them in the chosen order, with buttons, and writes them in the report", async () => {
+    await assign(w, [w.meron.id]);
+    await runJobs();
+    await tap(w.meron, "Start");
+    const seen: string[] = [];
+    const a = NEW_IRO("Ayat IRO", "Ayat", { problems: "None" });
+    for (let i = 0; i < 20; i++) {
+      const [s] = await sql`select step, current_key from assignment_members`;
+      if (s!.step !== "question") break;
+      seen.push(s!.current_key);
+      const { buttons } = await lastOut(w.meron);
+      const b = buttons.find((x) => x.label.toLowerCase() === a[s!.current_key]!.toLowerCase());
+      await send(w.meron, b ? { action: b.id, text: b.label } : { text: a[s!.current_key] });
+    }
+    expect(seen).toEqual(["iro_name", "owner_name", "iro_location", "service_points", "clerks", "activities", "training_result", "afropay_in_use", "peak_hours", "problems", "support_rating", "follow_up_needed", "rating"]);
+    await tap(w.meron, "Submit");
+    await tap(w.meron, "No");
+    await runJobs();
+    const [v] = await sql`select content from report_versions`;
+    expect(v!.content.sections).toMatchObject({
+      outlet: "Owner: Ato Bekele\nService points: 2\nClerks: 4", activities: "Orchestrated the system and trained the clerks", training: "They can use it alone",
+      transactions: "Started using Afropay for transactions: Yes\nPeak hours: Morning", owner_feedback: "How supportive they are: Good", problems: "No problems were reported.", follow_up: "No follow-up is needed.", rating: "4 out of 5",
+    });
+  });
+  it("skips the training question when only the system was set up", async () => {
+    await assign(w, [w.meron.id]);
+    await runJobs();
+    await complete(w.meron, NEW_IRO("Ayat IRO", "Ayat", { activities: "orchestrated the system only", peak_hours: "Morning and evening" }));
+    await runJobs();
+    expect(await count("answers", "question_key = 'training_result'")).toBe(0);
+    const [v] = await sql`select content from report_versions`;
+    expect(v!.content.sections.training).toBe("There was no training on this visit.");
+    expect(v!.content.sections.transactions).toMatch(/Peak hours: Morning and evening/);
+  });
+});
+
+describe("links for the manager", () => {
+  const ready = async () => {
+    await assign(w, [w.meron.id]);
+    await runJobs();
+    await complete(w.meron, NEW_IRO("Ayat IRO", "Ayat"));
+    await runJobs();
+    await confirmAll();
+    return (await sql`select id from reports`)[0]!.id as string;
+  };
+  const tokenOf = (path: string) => path.split("/").pop()!;
+  it("shares only approved reports and hides them again after a change", async () => {
+    const id = await ready();
+    await expect(createShare([id], w.admin)).rejects.toThrow(/Only approved/);
+    await approveReport(id, w.admin, 1);
+    const token = tokenOf(await createShare([id], w.admin));
+    expect((await openShare(token))![0]).toMatchObject({ id, current: true, content: { iroName: "Ayat IRO" } });
+    expect(await count("report_shares", `token_hash = '${token}'`)).toBe(0); // the token itself is never stored
+    expect(await count("report_deliveries")).toBe(0); // a link sends nothing
+    const r = (await getReport(sql, id))!;
+    await sql.begin((tx) => addVersion(tx, id, r.content!, "edit", w.admin));
+    expect((await openShare(token))![0]!.current).toBe(false);
+  });
+  it("stops working when it is turned off, expired or wrong", async () => {
+    const id = await ready();
+    await approveReport(id, w.admin, 1);
+    const a = tokenOf(await createShare([id], w.admin)), b = tokenOf(await createShare([id], w.admin));
+    const [share] = (await activeShares([id])).slice(-1);
+    await revokeShare(share!.id, w.admin);
+    expect(await openShare(a)).toBeNull();
+    expect(await openShare(b)).not.toBeNull();
+    await sql`update report_shares set expires_at = now() - interval '1 second'`;
+    expect(await openShare(b)).toBeNull();
+    expect(await openShare("x".repeat(43))).toBeNull();
+    expect(await openShare("' or 1=1")).toBeNull();
   });
 });
 

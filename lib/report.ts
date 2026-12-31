@@ -1,28 +1,23 @@
 import { z } from "zod";
 import { json, sql, type Db, type Tx } from "./db";
 import { displayAnswer, toMap, visibleQuestions, type Answer, type Question } from "./engine";
-import { writeNarrative, type Source } from "./ai";
+import { NARRATED, writeNarrative, type Source } from "./ai";
 import { notify } from "./notify";
 import { isNone } from "./questionnaire";
+import type { SectionKey, Sections } from "./sections";
 import { longDate } from "./time";
 import { BRANCH_LABEL, UserError, VISIT_LABEL, type VisitType } from "./types";
 
 export const NOT_PROVIDED = "Not provided";
 
-/** The order here is the order on screen and in the PDF. */
-export const SECTIONS = [
-  ["summary", "Summary"], ["outlet", "Outlet details"], ["activities", "Activities completed"], ["training", "Training results"],
-  ["transactions", "Transactions"], ["owner_feedback", "Owner feedback"], ["problems", "Problems found"], ["follow_up", "Follow-up needed"],
-] as const;
-export type SectionKey = (typeof SECTIONS)[number][0];
-
-const text = z.string().trim().min(1).max(6000);
+const text = z.string().trim().max(6000);
 export const SectionsSchema = z.object({
-  summary: text, outlet: text, activities: text, training: text, transactions: text, owner_feedback: text, problems: text, follow_up: text,
+  summary: text.min(1, "The summary cannot be empty."), outlet: text, activities: text, training: text, transactions: text, owner_feedback: text, problems: text, follow_up: text, rating: text,
 });
 export type ReportContent = {
   date: string; visitType: string; iroName: string; location: string; branchType: string; preparedBy: string;
-  sections: Record<SectionKey, string>;
+  /** Reports written before the rating question have no rating. */
+  sections: Omit<Sections, "rating"> & { rating?: string };
 };
 
 export type SubmissionData = {
@@ -55,6 +50,11 @@ export function effectiveAnswers(s: SubmissionData) {
   return map;
 }
 
+const ASKED_FOR: Record<keyof Source, string[]> = {
+  activities: ["activities", "support_given"], training: ["people_trained", "training_topics", "training_result", "understanding"],
+  owner_feedback: ["owner_feedback", "support_rating"], problems: ["problems"], follow_up: ["follow_up_needed"],
+};
+
 /** Facts are copied from the stored answers by code. The AI only words the descriptive parts. */
 export function buildFacts(s: SubmissionData) {
   const answers = effectiveAnswers(s);
@@ -63,34 +63,48 @@ export function buildFacts(s: SubmissionData) {
     const a = answers.get(key);
     return q && a && !a.is_unknown ? displayAnswer(q, a) : null;
   };
+  // A one-word rating means nothing without its topic.
+  const withLabel = (label: string, v: string | null) => v && `${label}: ${v}`;
   const or = (v: string | null) => v ?? NOT_PROVIDED;
   const iroName = s.iro_name ?? get("iro_name") ?? NOT_PROVIDED;
   const location = (s.iro_name ? s.iro_location : get("iro_location")) || NOT_PROVIDED;
   const branchType = BRANCH_LABEL[s.iro_type ?? ""] ?? or(get("branch_type"));
   const count = get("transactions_count"), total = get("transactions_total");
   const made = answers.get("transactions_made")?.value;
+  const asked = (...keys: string[]) => s.questions.some((q) => keys.includes(q.key));
+  const inUse = answers.get("afropay_in_use")?.value;
+  const usage = [
+    asked("afropay_in_use") && `Started using Afropay for transactions: ${inUse === true ? "Yes" : inUse === false ? "No" : NOT_PROVIDED}`,
+    asked("peak_hours") && `Peak hours: ${or(get("peak_hours"))}`,
+    asked("afropay_usage") && `How they use Afropay: ${or(get("afropay_usage"))}`,
+  ].filter(Boolean).join("\n");
   const transactions =
-    made === false ? "No transactions were made."
+    !asked("transactions_made") ? usage
+    : made === false ? "No transactions were made."
     : made === true ? `Number of transactions: ${or(count)}\nTotal amount: ${total ? `${total} birr` : NOT_PROVIDED}`
     : NOT_PROVIDED;
-  const problems = get("problems");
+  const problems = answers.get("has_problems")?.value === false ? "None" : get("problems");
+  const support = get("support_given");
+  const noTraining = answers.get("activities")?.value === "Orchestrated the system only";
+  const rating = asked("rating") ? (get("rating") ? `${get("rating")} out of 5` : NOT_PROVIDED) : "";
   const earlier = get("earlier_problems");
   const followUpNeeded = answers.get("follow_up_needed")?.value;
   const source: Source = {
-    activities: [["Activities", get("activities")]],
-    training: [["People trained", get("people_trained")], ["Topics", get("training_topics")], ["Result", get("training_result")]],
-    owner_feedback: [["Feedback from the owner or responsible person", get("owner_feedback")]],
+    activities: [["Activities", get("activities")], ["Support, retraining or other activities given", support]],
+    training: [["People trained", get("people_trained")], ["Topics", get("training_topics")], ["Result", noTraining ? "There was no training on this visit." : get("training_result")], ["Understanding of the system", withLabel("Understanding of the system", get("understanding"))]],
+    owner_feedback: [["Feedback from the owner or responsible person", get("owner_feedback")], ["Support from the clerks and the owner", withLabel("How supportive they are", get("support_rating"))]],
     problems: [["Problems found", problems && isNone(problems) ? "No problems were reported." : problems], ["Earlier problems", earlier]],
     follow_up: [["Decision", followUpNeeded === undefined || followUpNeeded === null ? null : followUpNeeded ? "A follow-up visit is needed." : "No follow-up is needed."], ["Details", get("follow_up_detail")]],
   };
   return {
     header: { date: s.date, visitType: VISIT_LABEL[s.visit_type], iroName, location, branchType, preparedBy: s.full_name },
     outlet: [
-      `Type: ${branchType}`,
-      `${s.visit_type === "new_iro" ? "Owner or responsible person" : "Person met"}: ${or(get("owner_name"))}`,
-      `Service points: ${or(get("service_points"))}`, `Clerks: ${or(get("clerks"))}`,
-    ].join("\n"),
-    transactions, source,
+      (asked("branch_type") || s.iro_type) && `Type: ${branchType}`,
+      `${s.visit_type === "new_iro" || !asked("earlier_problems") ? "Owner" : "Person met"}: ${or(get("owner_name"))}`,
+      asked("service_points") && `Service points: ${or(get("service_points"))}`, asked("clerks") && `Clerks: ${or(get("clerks"))}`,
+    ].filter(Boolean).join("\n"),
+    transactions, rating, source,
+    notAsked: NARRATED.filter((k) => !asked(...ASKED_FOR[k])),
     clarifications: s.clarifications.filter((c) => c.reply).map((c) => ({ question: c.question, reply: c.reply! })),
   };
 }
@@ -107,8 +121,10 @@ export async function generateReport(reportId: string) {
   if (!r || r.status !== "generating") return;
   const s = (await loadSubmission(sql, r.submission_id))!;
   const f = buildFacts(s);
-  const { narrative, simulated } = await writeNarrative({ ...f.header, date: longDate(f.header.date), transactions: f.transactions, source: f.source, clarifications: f.clarifications });
-  const content: ReportContent = { ...f.header, sections: { ...narrative, outlet: f.outlet, transactions: f.transactions } };
+  const { narrative, simulated } = await writeNarrative({ ...f.header, date: longDate(f.header.date), transactions: f.transactions, rating: f.rating, source: f.source, clarifications: f.clarifications });
+  const content: ReportContent = { ...f.header, sections: { ...narrative, outlet: f.outlet, transactions: f.transactions, rating: f.rating } };
+  // A topic that this questionnaire does not cover is left out, unless a clarification filled it.
+  for (const k of f.notAsked) if (content.sections[k] === NOT_PROVIDED) content.sections[k] = "";
   const evidence = JSON.stringify([f, longDate(s.date), s.original.map((a) => a.raw)]);
   const odd = unsupportedNumbers(Object.values(narrative).join(" "), evidence);
   const warnings = odd.length ? [`The AI wrote ${odd.join(", ")}, which is not in the original answers. Please check it.`] : [];
@@ -164,7 +180,7 @@ export async function refreshHeaders(tx: Tx, iroId: string, by: string) {
     if (c.iroName === iroName && c.location === location && c.branchType === branchType) continue;
     const sections = { ...c.sections };
     for (const k of Object.keys(sections) as SectionKey[]) {
-      if (c.iroName !== NOT_PROVIDED) sections[k] = sections[k].replaceAll(c.iroName, iroName);
+      if (c.iroName !== NOT_PROVIDED && sections[k]) sections[k] = sections[k]!.replaceAll(c.iroName, iroName);
     }
     sections.outlet = sections.outlet.replace(`Type: ${c.branchType}`, `Type: ${branchType}`);
     await addVersion(tx, r.id, { ...c, iroName, location, branchType, sections }, "iro_update", by);

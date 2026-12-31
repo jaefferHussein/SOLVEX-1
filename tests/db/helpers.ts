@@ -18,7 +18,8 @@ export type Person = { id: string; from: string; channel: "whatsapp" | "telegram
 export type World = { admin: string; jaeffer: string; temesgen: Person; meron: Person };
 
 export async function reset(): Promise<World> {
-  await sql`truncate assignments, iros, team_members, notifications, jobs, inbound_events, settings, integrations, audit_log cascade`;
+  await useVersion(2);
+  await sql`truncate report_shares, assignments, iros, team_members, notifications, jobs, inbound_events, settings, integrations, audit_log cascade`;
   await sql`delete from auth.users where email = 'test-admin@example.com'`;
   const admin = crypto.randomUUID();
   await sql`insert into auth.users (id, instance_id, aud, role, email) values (${admin}, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'test-admin@example.com')`;
@@ -53,6 +54,11 @@ export async function tap(p: Person, label: string) {
 }
 
 export const NEW_IRO = (name: string, location: string, over: Record<string, string> = {}): Record<string, string> => ({
+  iro_name: name, owner_name: "Ato Bekele", iro_location: location, service_points: "2", clerks: "4", activities: "Orchestrated the system and trained the clerks",
+  training_result: "They can use it alone", afropay_in_use: "yes", peak_hours: "Morning", problems: "Internet is slow", support_rating: "Good", follow_up_needed: "no", rating: "4", ...over,
+});
+/** Answers for version 1 of the questions. Reports started before the change still use it. */
+export const OLD_NEW_IRO = (name: string, location: string, over: Record<string, string> = {}): Record<string, string> => ({
   iro_name: name, iro_location: location, branch_type: "IRO", owner_name: "Ato Bekele", service_points: "2", clerks: "4", activities: "Installed Afropay and trained the clerks",
   people_trained: "4", training_topics: "Sending payments", training_result: "They can use it alone", transactions_made: "yes", transactions_count: "3", transactions_total: "1,500",
   owner_feedback: "Wants a second visit", problems: "Internet is slow", follow_up_needed: "no", ...over,
@@ -93,3 +99,8 @@ export async function completeInternal(memberId: string, answers: Record<string,
   });
 }
 export const count = async (table: string, where = "true") => Number((await sql.unsafe(`select count(*) from ${table} where ${where}`))[0]!.count);
+/** Switches both questionnaires to one version. */
+export const useVersion = (v: number) => sql.begin(async (tx) => {
+  await tx`update questionnaire_templates set is_active = false where is_active`;
+  await tx`update questionnaire_templates set is_active = true where version = ${v}`;
+});

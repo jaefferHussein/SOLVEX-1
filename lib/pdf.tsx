@@ -1,6 +1,7 @@
 import path from "node:path";
 import { Document, Font, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
-import { SECTIONS, type ReportContent } from "./report";
+import type { ReportContent } from "./report";
+import { shownSections } from "./sections";
 import { longDate } from "./time";
 
 const dir = path.join(process.cwd(), "assets/fonts");
@@ -40,10 +41,10 @@ function ReportPdf({ c, draft }: { c: ReportContent; draft: boolean }) {
             <View key={l} style={s.row}><Text style={s.label}>{l}</Text><Text style={s.value}>{v}</Text></View>
           ))}
         </View>
-        {SECTIONS.map(([key, title]) => (
+        {shownSections(c.sections).map(([key, title, text]) => (
           <View key={key}>
             <Text style={s.heading} minPresenceAhead={30}>{title}</Text>
-            <Text>{c.sections[key]}</Text>
+            <Text>{text}</Text>
           </View>
         ))}
         <Text fixed style={s.footer} render={({ pageNumber, totalPages }) => `${c.iroName}, ${longDate(c.date)}    |    Page ${pageNumber} of ${totalPages}`} />

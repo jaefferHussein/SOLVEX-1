@@ -10,7 +10,7 @@ const SHOTS = process.env.SHOTS;
 const shot = async (page: Page, name: string) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true }); };
 
 test.beforeAll(async () => {
-  await sql`truncate assignments, iros, team_members, notifications, jobs, inbound_events, settings, integrations, audit_log cascade`;
+  await sql`truncate report_shares, assignments, iros, team_members, notifications, jobs, inbound_events, settings, integrations, audit_log cascade`;
   await sql`delete from auth.users where email = 'jaeffer@example.com'`;
   execFileSync("npx", ["tsx", "--env-file=.env.local", "scripts/create-admin.ts", "jaeffer@example.com", "Jaeffer"], { env: { ...process.env, ADMIN_PASSWORD: "correct-horse-battery" } });
   await fetch("http://127.0.0.1:54324/api/v1/messages", { method: "DELETE" });
@@ -18,9 +18,9 @@ test.beforeAll(async () => {
 test.afterAll(() => sql.end());
 
 const ANSWERS: Record<string, string> = {
-  "Who is the owner": "Ato Bekele", "How many service points": "2", "How many clerks": "4", "What activities": "Installed Afropay and trained the clerks",
-  "How many people did you train": "4", "What did you train them on": "Sending and receiving payments", "How did the training go": "The clerks can use it alone",
-  "Were any transactions": "Yes", "How many transactions": "3", "total amount": "1,500", "What feedback": "I don't know", "What problems": "Internet is slow", "Is a follow-up": "No",
+  "owner's name": "Ato Bekele", "How many service points": "2", "How many clerks": "4", "What did you do today": "Orchestrated the system and trained the clerks",
+  "How did the training go": "The clerks can use it alone", "Have the clerks started": "Yes", "When are the peak hours": "I don't know", "What problems": "Internet is slow",
+  "How supportive": "Good", "Is a follow-up": "No", "Rate this visit": "4",
 };
 const answerFor = (question: string, own: Record<string, string>) => {
   const hit = Object.entries({ ...ANSWERS, ...own }).find(([k]) => question.includes(k));
@@ -37,7 +37,7 @@ async function phone(page: Page, name: string, channel: string, own: Record<stri
   let before = "";
   for (let i = 0; i < 25; i++) {
     // Messages arrive one after another; wait for the next question or the end of the summary.
-    await expect.poll(async () => { const t = await lastText(); return t !== before && /^(Who|How|What|Where|Were|Is) /.test(t); }).toBe(true);
+    await expect.poll(async () => { const t = await lastText(); return t !== before && /^(Who|How|What|Where|Were|Is|Have|When|Rate) /.test(t); }).toBe(true);
     before = await lastText();
     if (before.includes("Is everything correct")) break;
     await page.getByLabel("Message", { exact: true }).fill(answerFor(before, own));
@@ -122,7 +122,7 @@ test("a full day with three people, from assignment to the manager's mailbox", a
     const g = page.locator(`#${next}`);
     const a = answerFor((await g.locator("legend").textContent())!, own);
     if (a === "I don't know") await g.getByRole("checkbox").check();
-    else if (await g.getByRole("radio").count()) await g.getByText(a, { exact: true }).click();
+    else if (await g.getByText(a, { exact: true }).count()) await g.getByText(a, { exact: true }).click();
     else { await g.getByRole("textbox").fill(a); await g.getByRole("textbox").blur(); }
     await expect(g.getByText("Saved", { exact: true })).toBeVisible();
   }
@@ -179,7 +179,33 @@ test("a full day with three people, from assignment to the manager's mailbox", a
   await page.getByRole("button", { name: "Select approved (3)" }).click();
   await page.getByRole("button", { name: "Send to manager (3)" }).click();
   await expect(page.getByText("3 separate PDFs, one email each")).toBeVisible();
+
+  // A private link works for the manager without a login, and stops when it is turned off
+  await page.getByRole("button", { name: "Create link" }).click();
+  const link = (await page.getByTestId("share-link").textContent())!;
+  await expect(page.getByText(/3 reports. Not opened yet/)).toBeVisible();
   await shot(page, "send");
+  const stranger = await page.context().browser()!.newContext({ viewport: { width: 390, height: 844 } });
+  const boss = await stranger.newPage();
+  await boss.goto(link);
+  for (const t of ["Ayat IRO", "Cherkos IRO", "DHL HQ"]) await expect(boss.getByRole("heading", { name: t })).toBeVisible();
+  await expect(boss.getByText("The internet connection is slow in the afternoon.")).toBeVisible();
+  await expect(boss.getByText("4 out of 5")).toHaveCount(3);
+  expect(await boss.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await shot(boss, "manager-phone");
+  const pdfUrl = new URL((await boss.getByRole("link", { name: "Open PDF" }).first().getAttribute("href"))!, link).href;
+  const pdf = await stranger.request.get(pdfUrl);
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  if (SHOTS) fs.writeFileSync(`${SHOTS}/report.pdf`, await pdf.body());
+  await boss.goto("/reports");
+  await expect(boss).toHaveURL(/login/); // the link opens nothing else
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Turn off" }).click();
+  await expect(page.getByText("The link is turned off.")).toBeVisible();
+  await boss.goto(link);
+  await expect(boss.getByText("This link does not work any more")).toBeVisible();
+  expect((await stranger.request.get(pdfUrl)).status()).toBe(404);
+  await stranger.close();
   await page.getByRole("button", { name: "Send 3 reports to Sara Manager" }).click();
   await expect(page).toHaveURL(/\/reports$/);
   await expect(page.getByRole("list").getByText("Sent", { exact: true })).toHaveCount(3);
@@ -198,7 +224,7 @@ test("a full day with three people, from assignment to the manager's mailbox", a
   await expect(page.getByRole("link", { name: /Temesgen/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Meron/ })).toHaveCount(0);
   await page.getByRole("link", { name: "Day overview" }).click();
-  await expect(page.getByText("12", { exact: true })).toBeVisible(); // 3 x 4 people trained
+  await expect(page.getByText("4.0 of 5")).toBeVisible();
   await shot(page, "day");
   for (const p of ["/notifications", "/iros", "/assignments", "/settings/questions"]) { await page.goto(p); await expect(page.locator("h1")).toBeVisible(); await shot(page, p.slice(1).replace("/", "-")); }
 

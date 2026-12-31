@@ -1,7 +1,7 @@
 // The questionnaire engine. Pure functions only: WhatsApp, Telegram and the
 // internal form all use exactly this logic, so they can never behave differently.
 
-export type Condition = { key: string; equals: unknown } | { preset: boolean };
+export type Condition = { key: string; equals: unknown } | { key: string; not: unknown } | { preset: boolean };
 export type Question = {
   key: string;
   position: number;
@@ -31,7 +31,7 @@ export function optionsOf(q: Question) {
 export function isVisible(q: Question, answers: AnswerMap, preset: boolean): boolean {
   if (!q.show_if) return true;
   return q.show_if.any.some((c) =>
-    "preset" in c ? c.preset === preset : answers.get(c.key)?.value === c.equals,
+    "preset" in c ? c.preset === preset : "not" in c ? answers.get(c.key)?.value !== c.not : answers.get(c.key)?.value === c.equals,
   );
 }
 
@@ -69,8 +69,11 @@ export function parseAnswer(q: Question, input: string): Parsed {
   if (raw.length > MAX_TEXT) return { ok: false, error: `That is too long. Please keep it under ${MAX_TEXT} characters.` };
   if (UNKNOWN.test(raw)) return unknownAnswer();
   switch (q.kind) {
-    case "text":
-      return { ok: true, raw, value: raw, unknown: false };
+    case "text": {
+      // The options of a text question are only suggestions: anything else is kept as typed.
+      const value = q.options?.find((o) => o.label.toLowerCase() === raw.toLowerCase())?.value ?? raw;
+      return { ok: true, raw: value, value, unknown: false };
+    }
     case "yesno":
       if (YES.test(raw)) return { ok: true, raw, value: true, unknown: false };
       if (NO.test(raw)) return { ok: true, raw, value: false, unknown: false };

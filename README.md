@@ -63,6 +63,10 @@ Start early: Meta has to check your business and approve the templates.
 - **AI:** set `ANTHROPIC_API_KEY`. The default model keeps request data for 30 days under Anthropic's policy.
 - **Email:** set `SMTP_URL` and `EMAIL_FROM` from your email provider.
 
+### Link for the manager
+
+On **Send to manager**, press **Create link** and pass the link on yourself. It opens approved reports without a login, works for 30 days, and can be turned off. If a report changes, the link hides it until you approve and share it again.
+
 ## Tests
 
 | Command | What it checks |
@@ -79,5 +83,6 @@ The database and browser tests **erase data**, so they refuse to run on anything
 - `lib/matching.ts`: recognising an IRO
 - `lib/conversation.ts`: chat messages
 - `lib/completion.ts`: "all reports received"
+- `lib/share.ts`: private links for the manager
 - `lib/report.ts`, `lib/ai.ts`, `lib/pdf.tsx`, `lib/deliver.ts`: reports, approval and sending
 - `supabase/migrations`: database tables and security rules

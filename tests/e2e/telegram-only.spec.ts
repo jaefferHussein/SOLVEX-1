@@ -10,7 +10,7 @@ const sql = postgres(url, { onnotice: () => {} });
 test.use({ baseURL: `http://localhost:${TELEGRAM_ONLY}` });
 
 test.beforeAll(async () => {
-  await sql`truncate assignments, iros, team_members, notifications, jobs, inbound_events, settings, integrations, audit_log cascade`;
+  await sql`truncate report_shares, assignments, iros, team_members, notifications, jobs, inbound_events, settings, integrations, audit_log cascade`;
   await sql`delete from auth.users where email = 'jaeffer@example.com'`;
   execFileSync("npx", ["tsx", "--env-file=.env.local", "scripts/create-admin.ts", "jaeffer@example.com", "Jaeffer"], { env: { ...process.env, ADMIN_PASSWORD: "correct-horse-battery" } });
   // Someone saved earlier with a WhatsApp number only, and someone on Telegram who once preferred WhatsApp.

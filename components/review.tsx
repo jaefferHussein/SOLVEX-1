@@ -2,21 +2,17 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { approve, askClarification, correctAnswer, editReport, regenerate, resolveSubmissionIro, saveIro } from "@/app/actions";
-import type { ReportContent, SectionKey } from "@/lib/report";
+import type { ReportContent } from "@/lib/report";
+import { SECTIONS, type Sections } from "@/lib/sections";
 import type { ReportStatus } from "@/lib/types";
 import { ActionButton, useAction } from "./client";
 import { IroFields, type IroValues } from "./iro-form";
 import { Note, Simulated } from "./ui";
 
-const TITLES: [SectionKey, string][] = [
-  ["summary", "Summary"], ["outlet", "Outlet details"], ["activities", "Activities completed"], ["training", "Training results"],
-  ["transactions", "Transactions"], ["owner_feedback", "Owner feedback"], ["problems", "Problems found"], ["follow_up", "Follow-up needed"],
-];
-
 export function ReportEditor({ report, content, settled, simulated, edited }: {
   report: { id: string; status: ReportStatus; version: number; error: string | null; hasPdf: boolean }; content: ReportContent | null; settled: boolean; simulated: boolean; edited: boolean;
 }) {
-  const [draft, setDraft] = useState<Record<SectionKey, string> | null>(null);
+  const [draft, setDraft] = useState<Sections | null>(null);
   const { pending, run } = useAction();
   const base = useId();
   if (report.status === "generating") return <div className="panel p-6" aria-busy="true"><p className="font-semibold">The report is being written…</p><p className="text-muted">This page updates by itself.</p></div>;
@@ -36,7 +32,7 @@ export function ReportEditor({ report, content, settled, simulated, edited }: {
       </div>
       {report.status === "sending_failed" && <div className="px-5 pt-4"><Note tone="bad"><b>Sending failed.</b> {report.error}</Note></div>}
       <div className="space-y-5 px-5 py-5">
-        {TITLES.map(([key, title]) => (
+        {SECTIONS.filter(([key]) => draft || content.sections[key]).map(([key, title]) => (
           <div key={key}>
             {draft ? (
               <><label className="label" htmlFor={base + key}>{title}</label>
@@ -56,8 +52,8 @@ export function ReportEditor({ report, content, settled, simulated, edited }: {
         ) : (
           <>
             {report.status === "ready" && <ActionButton className="btn btn-primary" disabled={!settled} action={approve.bind(null, report.id, report.version)}>Approve report</ActionButton>}
-            {approved && <Link className="btn btn-primary" href={`/reports/send?ids=${report.id}`}>{report.status === "sent" ? "Send again" : "Send to manager"}</Link>}
-            <button className="btn" onClick={() => { if (!approved || confirm("Editing removes the approval. You must approve the report again. Continue?")) setDraft({ ...content.sections }); }}>Edit</button>
+            {approved && <Link className="btn btn-primary" href={`/reports/send?ids=${report.id}`}>{report.status === "sent" ? "Send or share again" : "Send to manager"}</Link>}
+            <button className="btn" onClick={() => { if (!approved || confirm("Editing removes the approval. You must approve the report again. Continue?")) setDraft({ rating: "", ...content.sections }); }}>Edit</button>
             <ActionButton action={regenerate.bind(null, report.id)} confirm={edited || approved ? "Write this report again from the answers? Your edits and approval will be replaced. The old version stays in the history." : undefined}>Regenerate</ActionButton>
             {report.status === "ready" && !settled && <p className="w-full text-wait">Confirm the IRO above before you approve.</p>}
           </>
@@ -77,7 +73,7 @@ export function AnswerList({ submissionId, answers }: { submissionId: string; an
       <h2 className="border-b border-line px-5 py-3.5">Original answers</h2>
       <dl className="divide-y divide-line">
         {answers.map((a) => {
-          const options = a.kind === "yesno" ? ["Yes", "No"] : a.options?.map((o) => o.label);
+          const options = a.kind === "yesno" ? ["Yes", "No"] : a.kind === "choice" ? a.options?.map((o) => o.label) : undefined;
           return (
             <div key={a.key} className="px-5 py-3">
               <dt className="hint">{a.prompt}</dt>

@@ -9,7 +9,7 @@ type State = "saving" | "saved" | string;
 /** One page with every question. Each answer is saved as soon as you leave the field. */
 export function OwnReportForm({ amId, questions, initial, preset }: { amId: string; questions: Question[]; initial: Answer[]; preset: boolean }) {
   const [answers, setAnswers] = useState(() => toMap(initial));
-  const [texts, setTexts] = useState<Record<string, string>>(() => Object.fromEntries(initial.map((a) => [a.question_key, a.is_unknown ? "" : a.raw])));
+  const [texts, setTexts] = useState<Record<string, string>>(() => Object.fromEntries(initial.map((a) => [a.question_key, a.is_unknown || questions.find((q) => q.key === a.question_key)?.options?.some((o) => o.value === a.value) ? "" : a.raw])));
   const [state, setState] = useState<Record<string, State>>({});
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const { pending, run } = useAction();
@@ -48,8 +48,9 @@ export function OwnReportForm({ amId, questions, initial, preset }: { amId: stri
                   <div className="flex flex-wrap gap-2">
                     {options.map((o) => {
                       const on = !!a && !a.is_unknown && (q.kind === "yesno" ? a.value === (o.value === "yes") : a.value === o.value);
-                      return <label key={o.value} className={`btn has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand ${on ? "btn-primary" : ""}`}><input type="radio" className="sr-only" name={q.key} checked={on} onChange={() => save(q, o.label)} />{o.label}</label>;
+                      return <label key={o.value} className={`btn has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand ${on ? "btn-primary" : ""}`}><input type="radio" className="sr-only" name={q.key} checked={on} onChange={() => { setTexts((t) => ({ ...t, [q.key]: "" })); save(q, o.label); }} />{o.label}</label>;
                     })}
+                    {q.kind === "text" && <textarea className="field" rows={2} placeholder="Or type your own answer" aria-label={`${q.prompt} (own answer)`} aria-invalid={!!bad} value={texts[q.key] ?? ""} onChange={(e) => setTexts({ ...texts, [q.key]: e.target.value })} onBlur={(e) => save(q, e.target.value)} />}
                   </div>
                 ) : q.kind === "number" ? (
                   <input className="field max-w-48" inputMode="decimal" aria-label={q.prompt} aria-invalid={!!bad} value={texts[q.key] ?? ""} onChange={(e) => setTexts({ ...texts, [q.key]: e.target.value })} onBlur={(e) => save(q, e.target.value)} />
